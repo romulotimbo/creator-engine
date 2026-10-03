@@ -72,6 +72,10 @@ _Avoid_: Termo, SerieTermo, “o termo da campanha”
 Demanda de busca do Radar (`Termo`/`SerieTermo`), ligada a `OfertaDecisao` ou `ProdutoAfiliado` — nunca a `Campanha`.
 _Avoid_: palavra-chave da ficha; achar que volume de busca é métrica do índice
 
+**Leilão de keyword**:
+Foto do Keyword Planner no Radar (`LeilaoKeywordColeta`/`LeilaoKeywordTermo`): oferta × geo × dia, com volume médio, concorrência e faixa de CPC de topo. A oferta guarda um número só, projetado do conjunto elegível. Termo de marca fica de fora desse número quando o bidding de marca está proibido; a foto continua com a linha.
+_Avoid_: Termo, SerieTermo; Palavra-chave da campanha; tratar a faixa do Planner como CPC realizado da campanha
+
 **Vigente**:
 Última linha temporal de um índice (`ORDER BY capturadaEm DESC`). A ficha e o comparativo mostram só o vigente. Trocar +10% → +15% cria linha nova; a anterior permanece queryable.
 _Avoid_: update in place; “histórico” como se a tela listasse todas as linhas

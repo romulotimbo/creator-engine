@@ -39,6 +39,8 @@ export default async function RadarPage() {
     epcRede: o.epcRede != null ? decimalNum(o.epcRede) : null,
     cvrRede: o.cvrRede != null ? decimalNum(o.cvrRede) : null,
     refundPct: o.refundPct != null ? decimalNum(o.refundPct) : null,
+    cpcMinimo: o.cpcMinimo != null ? decimalNum(o.cpcMinimo) : null,
+    cpcMaximo: o.cpcMaximo != null ? decimalNum(o.cpcMaximo) : null,
     cpcMedioEsperado: o.cpcMedioEsperado != null ? decimalNum(o.cpcMedioEsperado) : null,
     volumeBuscaMensal: o.volumeBuscaMensal,
     brandBiddingPermitido: o.brandBiddingPermitido,

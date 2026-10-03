@@ -32,6 +32,8 @@ export interface RadarOfertaItem {
   epcRede: number | null
   cvrRede: number | null
   refundPct: number | null
+  cpcMinimo: number | null
+  cpcMaximo: number | null
   cpcMedioEsperado: number | null
   volumeBuscaMensal: number | null
   brandBiddingPermitido: boolean

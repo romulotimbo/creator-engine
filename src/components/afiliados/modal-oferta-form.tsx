@@ -46,6 +46,23 @@ interface NetworkOption {
   reliabilityUpdatedAt: string | null
 }
 
+interface LeilaoTermoUi {
+  keyword: string
+  volumeMensal: number | null
+  cpcTopoMin: number | null
+  cpcTopoMax: number | null
+  contemMarca: boolean
+  semente: boolean
+  selecionado: boolean
+  entraNaProjecao: boolean
+}
+
+interface LeilaoUi {
+  capturadaEm: string | null
+  geoProjetado: string | null
+  coletas: { geo: string; termos: LeilaoTermoUi[] }[]
+}
+
 interface TermsVersionEntry {
   id: string
   verifiedAt: string
@@ -86,10 +103,10 @@ export function ModalOfertaForm({
   const [refundPct, setRefundPct] = useState(initialData?.refundPct ? String(initialData.refundPct) : "")
 
   // Google Ads fields
-  const [cpcMinimo, setCpcMinimo] = useState(initialData?.cpcMinimo ? String(initialData.cpcMinimo) : "")
-  const [cpcMaximo, setCpcMaximo] = useState(initialData?.cpcMaximo ? String(initialData.cpcMaximo) : "")
-  const [cpcMedioEsperado, setCpcMedioEsperado] = useState(initialData?.cpcMedioEsperado ? String(initialData.cpcMedioEsperado) : "")
-  const [volumeBuscaMensal, setVolumeBuscaMensal] = useState(initialData?.volumeBuscaMensal ? String(initialData.volumeBuscaMensal) : "")
+  const [cpcMinimo, setCpcMinimo] = useState(initialData?.cpcMinimo != null ? String(initialData.cpcMinimo) : "")
+  const [cpcMaximo, setCpcMaximo] = useState(initialData?.cpcMaximo != null ? String(initialData.cpcMaximo) : "")
+  const [cpcMedioEsperado, setCpcMedioEsperado] = useState(initialData?.cpcMedioEsperado != null ? String(initialData.cpcMedioEsperado) : "")
+  const [volumeBuscaMensal, setVolumeBuscaMensal] = useState(initialData?.volumeBuscaMensal != null ? String(initialData.volumeBuscaMensal) : "")
   const [brandBiddingPermitido, setBrandBiddingPermitido] = useState(initialData?.brandBiddingPermitido ?? true)
   const [keywordsStr, setKeywordsStr] = useState((initialData?.keywordsPrioritarias || []).join(", "))
 
@@ -121,6 +138,7 @@ export function ModalOfertaForm({
   const [termsUrl, setTermsUrl] = useState("")
   const [termsSaving, setTermsSaving] = useState(false)
   const [lastTermsVerifiedAt, setLastTermsVerifiedAt] = useState(initialData?.termsVerifiedAt || null)
+  const [leilao, setLeilao] = useState<LeilaoUi | null>(null)
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -145,6 +163,17 @@ export function ModalOfertaForm({
         .then((res) => res.json())
         .then((data) => setTermsVersions(Array.isArray(data) ? data : []))
         .catch(() => {})
+
+      fetch(apiUrl(`/api/afiliados/radar/${initialData.id}`))
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!data) return
+          if (data.leilao && Array.isArray(data.leilao.coletas)) setLeilao(data.leilao)
+          if ("cpcMinimo" in data) setCpcMinimo(data.cpcMinimo != null ? String(data.cpcMinimo) : "")
+          if ("cpcMaximo" in data) setCpcMaximo(data.cpcMaximo != null ? String(data.cpcMaximo) : "")
+          if ("cpcMedioEsperado" in data) setCpcMedioEsperado(data.cpcMedioEsperado != null ? String(data.cpcMedioEsperado) : "")
+        })
+        .catch(() => {})
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -168,10 +197,10 @@ export function ModalOfertaForm({
       comissaoValor: comissaoValor ? parseFloat(comissaoValor) : null,
       epcRede: epcRede ? parseFloat(epcRede) : null,
       refundPct: refundPct ? parseFloat(refundPct) : null,
-      cpcMinimo: cpcMinimo ? parseFloat(cpcMinimo) : null,
-      cpcMaximo: cpcMaximo ? parseFloat(cpcMaximo) : null,
-      cpcMedioEsperado: cpcMedioEsperado ? parseFloat(cpcMedioEsperado) : null,
-      volumeBuscaMensal: volumeBuscaMensal ? parseInt(volumeBuscaMensal, 10) : null,
+      cpcMinimo: cpcMinimo !== "" ? parseFloat(cpcMinimo) : null,
+      cpcMaximo: cpcMaximo !== "" ? parseFloat(cpcMaximo) : null,
+      cpcMedioEsperado: cpcMedioEsperado !== "" ? parseFloat(cpcMedioEsperado) : null,
+      volumeBuscaMensal: volumeBuscaMensal !== "" ? parseInt(volumeBuscaMensal, 10) : null,
       brandBiddingPermitido,
       keywordsPrioritarias,
       ...(statusConvertido ? {} : { statusDecisao }),
@@ -524,6 +553,50 @@ export function ModalOfertaForm({
               style={inputStyle}
             />
           </div>
+
+          {leilao && leilao.coletas.some((c) => c.termos.length > 0) && (
+            <div style={{ border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-sm)", padding: "10px 12px" }}>
+              <p style={{ margin: "0 0 6px 0", fontSize: 12, fontWeight: 700 }}>
+                Leilão Keyword Planner{leilao.capturadaEm ? ` · ${leilao.capturadaEm}` : ""}
+                {leilao.geoProjetado ? ` · número da oferta: ${leilao.geoProjetado}` : ""}
+              </p>
+              <p style={{ margin: "0 0 8px 0", fontSize: 11, color: "var(--muted-foreground)" }}>
+                Faixa de lance de topo de página do Planner, não é o CPC realizado da campanha. Termo de marca com bidding proibido não entra no número da oferta.
+              </p>
+              {leilao.coletas.map((coleta) => (
+                <div key={coleta.geo} style={{ marginBottom: 8 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", marginBottom: 4 }}>{coleta.geo}</div>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+                    <tbody>
+                      {coleta.termos.map((t) => (
+                        <tr key={`${coleta.geo}-${t.keyword}`}>
+                          <td style={{ padding: "2px 6px 2px 0" }}>
+                            {t.keyword}
+                            {t.semente && <span style={{ marginLeft: 6, color: "var(--muted-foreground)", fontSize: 10 }}>semente</span>}
+                            {t.selecionado && <span style={{ marginLeft: 6, color: "var(--muted-foreground)", fontSize: 10 }}>selecionado</span>}
+                            {t.contemMarca && !brandBiddingPermitido && (
+                              <span style={{ marginLeft: 6, color: "var(--warning)", fontSize: 10 }}>marca, fora do número</span>
+                            )}
+                            {t.entraNaProjecao && (
+                              <span style={{ marginLeft: 6, color: "var(--muted-foreground)", fontSize: 10 }}>no número</span>
+                            )}
+                          </td>
+                          <td style={{ padding: "2px 6px", textAlign: "right", whiteSpace: "nowrap" }}>
+                            {t.volumeMensal != null ? t.volumeMensal.toLocaleString("pt-BR") : "—"}
+                          </td>
+                          <td style={{ padding: "2px 0 2px 6px", textAlign: "right", whiteSpace: "nowrap" }}>
+                            {t.cpcTopoMin != null || t.cpcTopoMax != null
+                              ? `${t.cpcTopoMin != null ? t.cpcTopoMin.toFixed(2) : "—"}–${t.cpcTopoMax != null ? t.cpcTopoMax.toFixed(2) : "—"}`
+                              : "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+            </div>
+          )}
 
           <p style={{ margin: "8px 0 0 0", fontSize: 12, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase", letterSpacing: 0.5 }}>
             Governança

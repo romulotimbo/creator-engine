@@ -3,9 +3,31 @@ import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { ofertaDecisaoUpdateSchema, decimalNum } from "@/lib/afiliados"
 import { calcularScoreOferta } from "@/lib/afiliados/scoring"
+import { leituraVigente, type PrevisaoLeilao, type TermoLeilao } from "@/lib/afiliados/leilao-keyword"
 import { recordDomainChange } from "@/lib/afiliados/domain-log"
 import { assertTransicaoOfertaValida, OfertaTerminalError } from "@/lib/afiliados/oferta-status"
 import type { Prisma } from "@prisma/client"
+
+function previsaoTermo(t: {
+  previsaoDias: number | null
+  previsaoCpcMaxUsado: Prisma.Decimal | null
+  previsaoCliques: Prisma.Decimal | null
+  previsaoCusto: Prisma.Decimal | null
+  previsaoCpcMedio: Prisma.Decimal | null
+  previsaoConversoes: Prisma.Decimal | null
+  previsaoCpaMedio: Prisma.Decimal | null
+}): PrevisaoLeilao | null {
+  const previsao: PrevisaoLeilao = {
+    dias: t.previsaoDias,
+    cpcMaxUsado: t.previsaoCpcMaxUsado != null ? decimalNum(t.previsaoCpcMaxUsado) : null,
+    cliques: t.previsaoCliques != null ? decimalNum(t.previsaoCliques) : null,
+    custo: t.previsaoCusto != null ? decimalNum(t.previsaoCusto) : null,
+    cpcMedio: t.previsaoCpcMedio != null ? decimalNum(t.previsaoCpcMedio) : null,
+    conversoes: t.previsaoConversoes != null ? decimalNum(t.previsaoConversoes) : null,
+    cpaMedio: t.previsaoCpaMedio != null ? decimalNum(t.previsaoCpaMedio) : null,
+  }
+  return Object.values(previsao).some((v) => v != null) ? previsao : null
+}
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth()
@@ -19,13 +41,41 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       produtosGerados: { select: { id: true, nome: true, slug: true } },
       network: { select: { id: true, nome: true, paymentReliabilityScore: true, reliabilityUpdatedAt: true } },
       termsVersions: { orderBy: { verifiedAt: "desc" } },
+      leiloesKeyword: {
+        orderBy: { capturadaEm: "desc" },
+        include: { termos: { orderBy: [{ volumeMensal: "desc" }, { keyword: "asc" }] } },
+      },
     },
   })
 
   if (!oferta) return NextResponse.json({ error: "Oferta não encontrada" }, { status: 404 })
 
+  const { leiloesKeyword, ...resto } = oferta
+  const leilao = leituraVigente(
+    leiloesKeyword.map((c) => ({
+      geo: c.geo,
+      capturadaEm: c.capturadaEm.toISOString().slice(0, 10),
+      previsaoCpcMedio: c.previsaoCpcMedio != null ? decimalNum(c.previsaoCpcMedio) : null,
+      termos: c.termos.map((t): TermoLeilao => ({
+        keyword: t.keyword,
+        volumeMensal: t.volumeMensal,
+        concorrencia: t.concorrencia,
+        indiceConcorrencia: t.indiceConcorrencia,
+        cpcTopoMin: t.cpcTopoMin != null ? decimalNum(t.cpcTopoMin) : null,
+        cpcTopoMax: t.cpcTopoMax != null ? decimalNum(t.cpcTopoMax) : null,
+        contemMarca: t.contemMarca,
+        semente: t.semente,
+        selecionado: t.selecionado,
+        previsao: previsaoTermo(t),
+      })),
+    })),
+    oferta.brandBiddingPermitido,
+    oferta.geoPrioritario,
+  )
+
   return NextResponse.json({
-    ...oferta,
+    ...resto,
+    leilao,
     tendenciaTrafego30d: oferta.tendenciaTrafego30d != null ? decimalNum(oferta.tendenciaTrafego30d) : null,
     tendenciaTrafego60d: oferta.tendenciaTrafego60d != null ? decimalNum(oferta.tendenciaTrafego60d) : null,
     tendenciaTrafego90d: oferta.tendenciaTrafego90d != null ? decimalNum(oferta.tendenciaTrafego90d) : null,

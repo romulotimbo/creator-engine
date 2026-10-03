@@ -1083,6 +1083,7 @@ model OfertaDecisao {
   domainLogs            DomainUsageLog[]
   termsVersions         TermsVersion[]
   termos                Termo[]
+  leiloesKeyword        LeilaoKeywordColeta[]
 
   @@index([nextReviewAt])
 }
@@ -1567,5 +1568,59 @@ model SerieTermo {
 
   @@unique([termoId, geo, fonte, data])
   @@index([termoId, geo, data])
+}
+
+// Foto do Keyword Planner por oferta × geo × dia. Não é SerieTermo (um escalar
+// de demanda) nem IndiceCampanha (lance % de campanha no ar).
+model LeilaoKeywordColeta {
+  id                      String   @id @default(cuid())
+  ofertaDecisaoId         String
+  ofertaDecisao           OfertaDecisao @relation(fields: [ofertaDecisaoId], references: [id], onDelete: Cascade)
+  geo                     String
+  capturadaEm             DateTime @db.Date
+  moeda                   String?
+  languageConstant        String?
+  geoTargetConstant       String?
+  brandBiddingPermitido   Boolean
+  previsaoDias            Int?
+  previsaoCpcMaxUsado     Decimal? @db.Decimal(10, 4)
+  previsaoCliques         Decimal? @db.Decimal(14, 4)
+  previsaoCusto           Decimal? @db.Decimal(14, 4)
+  previsaoCpcMedio        Decimal? @db.Decimal(10, 4)
+  previsaoConversoes      Decimal? @db.Decimal(14, 4)
+  previsaoCpaMedio        Decimal? @db.Decimal(14, 4)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  termos LeilaoKeywordTermo[]
+
+  @@unique([ofertaDecisaoId, geo, capturadaEm])
+  @@index([ofertaDecisaoId, capturadaEm])
+}
+
+model LeilaoKeywordTermo {
+  id                   String   @id @default(cuid())
+  coletaId             String
+  coleta               LeilaoKeywordColeta @relation(fields: [coletaId], references: [id], onDelete: Cascade)
+  keyword              String
+  volumeMensal         Int?
+  concorrencia         String?
+  indiceConcorrencia   Int?
+  cpcTopoMin           Decimal? @db.Decimal(10, 4)
+  cpcTopoMax           Decimal? @db.Decimal(10, 4)
+  contemMarca          Boolean  @default(false)
+  semente              Boolean  @default(false)
+  selecionado          Boolean  @default(false)
+  previsaoDias         Int?
+  previsaoCpcMaxUsado  Decimal? @db.Decimal(10, 4)
+  previsaoCliques      Decimal? @db.Decimal(14, 4)
+  previsaoCusto        Decimal? @db.Decimal(14, 4)
+  previsaoCpcMedio     Decimal? @db.Decimal(10, 4)
+  previsaoConversoes   Decimal? @db.Decimal(14, 4)
+  previsaoCpaMedio     Decimal? @db.Decimal(14, 4)
+  createdAt            DateTime @default(now())
+
+  @@unique([coletaId, keyword])
+  @@index([coletaId])
 }
 
