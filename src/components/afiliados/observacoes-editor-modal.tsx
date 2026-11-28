@@ -46,6 +46,11 @@ export function ObservacoesEditorModal({
   error,
   onClose,
   onSave,
+  maxWidth = "56rem",
+  textareaRows = 18,
+  textareaMinHeight = 320,
+  submitLabel = "Salvar",
+  hint,
 }: {
   open: boolean
   title: string
@@ -54,6 +59,11 @@ export function ObservacoesEditorModal({
   error?: string | null
   onClose: () => void
   onSave: (text: string | null) => void | Promise<void>
+  maxWidth?: string
+  textareaRows?: number
+  textareaMinHeight?: number | string
+  submitLabel?: string
+  hint?: string
 }) {
   const [draft, setDraft] = useState(value ?? "")
 
@@ -67,19 +77,27 @@ export function ObservacoesEditorModal({
   }
 
   return (
-    <Modal open={open} onClose={onClose} maxWidth="56rem">
+    <Modal open={open} onClose={onClose} maxWidth={maxWidth}>
       <form onSubmit={handleSubmit}>
         <ModalHeader title={title} onClose={onClose} />
+        {hint && (
+          <p style={{ fontSize: 12, color: "var(--muted-foreground)", margin: "0 0 12px", lineHeight: 1.45 }}>
+            {hint}
+          </p>
+        )}
         <Textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          rows={18}
-          style={{ minHeight: 320, resize: "vertical", fontFamily: "inherit" }}
+          rows={textareaRows}
+          style={{ minHeight: textareaMinHeight, resize: "vertical", fontFamily: "inherit", width: "100%" }}
           spellCheck
         />
         {error && <FormError>{error}</FormError>}
         <FormActions>
-          <Button type="submit" disabled={saving}>{saving ? "…" : "Salvar"}</Button>
+          <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={saving}>{saving ? "…" : submitLabel}</Button>
         </FormActions>
       </form>
     </Modal>

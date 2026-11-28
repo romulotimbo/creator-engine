@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/primitives"
 import { apiUrl } from "@/lib/api-url"
 import { DISCOVERY_SOURCE_LABELS, CONVERSION_POINT_LABELS, TIPO_PRODUTO_AFILIADO_LABELS, SATURACAO_AFILIADOS_LABELS, STATUS_DECISAO_LABELS } from "@/lib/afiliados"
 import { formatDate } from "@/lib/utils"
-import { Plus, Edit2, AlertCircle, AlertTriangle, History } from "lucide-react"
+import { Plus, Edit2, AlertCircle, AlertTriangle, History, Maximize2 } from "lucide-react"
+import { ObservacoesEditorModal } from "@/components/afiliados/observacoes-editor-modal"
 import { NetworkReliabilityBadge } from "@/components/afiliados/network-reliability-badge"
 
 export interface OfertaFormData {
@@ -113,6 +114,7 @@ export function ModalOfertaForm({
   const [statusDecisao, setStatusDecisao] = useState(initialData?.statusDecisao || "GARIMPO")
   const statusConvertido = statusDecisao === "EM_EXECUCAO"
   const [observacoes, setObservacoes] = useState(initialData?.observacoes || "")
+  const [complianceModalOpen, setComplianceModalOpen] = useState(false)
 
   // Governança — Rede, Revisão, Domínio, Descoberta
   const [networkId, setNetworkId] = useState(initialData?.networkId || "")
@@ -718,13 +720,34 @@ export function ModalOfertaForm({
           </div>
 
           <div>
-            <label style={labelStyle}>Observações / Análise de Compliance</label>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+              <label style={{ ...labelStyle, marginBottom: 0 }}>Observações / Análise de Compliance</label>
+              <button
+                type="button"
+                onClick={() => setComplianceModalOpen(true)}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  background: "none",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-sm)",
+                  padding: "4px 8px",
+                  fontSize: 11,
+                  color: "var(--foreground)",
+                  cursor: "pointer",
+                }}
+              >
+                <Maximize2 size={12} />
+                Expandir
+              </button>
+            </div>
             <textarea
-              rows={2}
+              rows={8}
               value={observacoes}
               onChange={(e) => setObservacoes(e.target.value)}
               placeholder="Anotações sobre regras da oferta, restrições do Google Ads..."
-              style={inputStyle}
+              style={{ ...inputStyle, minHeight: 160, resize: "vertical" }}
             />
           </div>
 
@@ -757,6 +780,22 @@ export function ModalOfertaForm({
           </div>
         </form>
       </div>
+
+      <ObservacoesEditorModal
+        open={complianceModalOpen}
+        title="Observações / Análise de Compliance"
+        value={observacoes}
+        onClose={() => setComplianceModalOpen(false)}
+        onSave={async (text) => {
+          setObservacoes(text ?? "")
+          setComplianceModalOpen(false)
+        }}
+        maxWidth="min(96vw, 72rem)"
+        textareaRows={24}
+        textareaMinHeight="min(70vh, 560px)"
+        submitLabel="Aplicar ao rascunho"
+        hint="O texto só vai para o banco quando você salvar a oferta no formulário principal."
+      />
     </div>
   )
 }

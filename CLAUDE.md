@@ -313,9 +313,10 @@ Creator Engine
 ├── Templates               /templates      IMPLEMENTADO
 ├── SOPs                    /sops           IMPLEMENTADO
 ├── Prompts Globais         /prompts        IMPLEMENTADO
-├── Estúdio de Vídeo        /estudio        IMPLEMENTADO
 └── Analytics Global        /analytics      IMPLEMENTADO
 ```
+
+Estúdio de Vídeo: código mantido no repositório, fora desta sidebar e fora do deploy de produção.
 
 ### Estúdio de Vídeo (esteira de estilização — Remotion)
 
@@ -384,9 +385,9 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
 ## Deploy (VPS romulohub.cloud)
 
 - **URL:** `https://romulohub.cloud/creator-engine/` (subpath via `basePath`, roteado pelo Traefik)
-- **Deploy (padrão):** push na `main` → GitHub Actions (`.github/workflows/deploy.yml`) → imagens no GHCR → SSH atualiza `creator-engine-api` e `creator-engine-render`. **Não fazer deploy manual** no fluxo normal; ver `DEPLOY.md`.
+- **Deploy (padrão):** push na `main` → GitHub Actions (`.github/workflows/deploy.yml`) → imagens no GHCR → SSH atualiza `creator-engine-api`. **Não fazer deploy manual** no fluxo normal; ver `DEPLOY.md`.
 - **Container da app:** `creator-engine-api` (Next.js)
-- **Container de render:** `creator-engine-render` (`Dockerfile.render` — Remotion/Chromium + FFmpeg + ExifTool). Consome a fila `JobRender` por polling; NÃO exposto pelo Traefik. Volume compartilhado `creator-engine-estudio-data` em `/data/estudio` (montado também na app para scan/upload). Limites de recurso no compose (evitar competir com api/hermes/postgres).
+- **Container de render:** `creator-engine-render` (`Dockerfile.render` — Remotion/Chromium + FFmpeg + ExifTool) permanece no repo e a imagem `-render` continua publicada, mas o serviço está fora do deploy de produção (profile `estudio`). Quando iniciado de forma explícita, consome a fila `JobRender` por polling; NÃO exposto pelo Traefik. Volume compartilhado `creator-engine-estudio-data` em `/data/estudio` (montado também na app para scan/upload). Limites de recurso no compose (evitar competir com api/hermes/postgres).
 - **Banco:** container `postgres` (`pgvector/pgvector:pg17`), database `personal_db`, schema `creator_engine`
 - **Reverse proxy:** Traefik (já existente) — gerencia URLs e TLS
 - **Build:** feito no CI (imagens GHCR); runtime `npm start` (porta 3000 no container)

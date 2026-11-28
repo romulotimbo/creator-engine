@@ -105,6 +105,7 @@ export const discoverySourceEnum = z.enum([
   "glimpse",
   "keyword_planner",
   "indicacao",
+  "flowspy",
   "outro",
 ])
 
@@ -114,6 +115,7 @@ export const DISCOVERY_SOURCE_LABELS: Record<string, string> = {
   glimpse: "Glimpse",
   keyword_planner: "Keyword Planner",
   indicacao: "Indicação",
+  flowspy: "FlowSpy",
   outro: "Outro",
 }
 

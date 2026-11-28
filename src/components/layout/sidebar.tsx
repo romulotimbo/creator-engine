@@ -14,7 +14,6 @@ import {
   ListChecks,
   MessageSquare,
   BarChart3,
-  Clapperboard,
   Inbox,
   Megaphone,
   User,
@@ -38,7 +37,6 @@ const CE_NAV: NavItem[] = [
   { href: "/templates", label: "Templates", icon: FileText },
   { href: "/sops", label: "SOPs", icon: ListChecks },
   { href: "/prompts", label: "Prompts Globais", icon: MessageSquare },
-  { href: "/estudio", label: "Estúdio de Vídeo", icon: Clapperboard },
   { href: "/curadoria-dms", label: "Curadoria DMs", icon: Inbox },
   { href: "/analytics", label: "Analytics Global", icon: BarChart3 },
 ]

@@ -21,10 +21,23 @@ function produtoBase(overrides: Record<string, unknown> = {}) {
 }
 
 describe("discoverySourceEnum", () => {
-  it("aceita os 6 valores mapeados", () => {
-    for (const value of ["search_from", "network_direct", "glimpse", "keyword_planner", "indicacao", "outro"]) {
+  it("aceita os valores mapeados", () => {
+    for (const value of [
+      "search_from",
+      "network_direct",
+      "glimpse",
+      "keyword_planner",
+      "indicacao",
+      "flowspy",
+      "outro",
+    ]) {
       expect(discoverySourceEnum.parse(value)).toBe(value)
     }
+  })
+
+  it("aceita flowspy no schema de oferta", () => {
+    const parsed = ofertaDecisaoSchema.parse({ nome: "Oferta Teste", discoverySource: "flowspy" })
+    expect(parsed.discoverySource).toBe("flowspy")
   })
 
   it("rejeita valores não mapeados", () => {

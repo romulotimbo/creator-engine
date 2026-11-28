@@ -66,6 +66,17 @@ A listagem do Catálogo SHALL tratar cada campanha da sub-lista expandida como l
 - **WHEN** o produto não tem campanhas
 - **THEN** o expand continua mostrando estado vazio com CTA para criar no Editar; não há ficha órfã
 
+### Requirement: Entrada ao comparativo de campanhas do produto
+O catálogo SHALL oferecer, por produto que tenha ao menos uma campanha, navegação para o comparativo de vigentes das campanhas daquele produto. O comparativo NÃO SHALL incluir campanhas de outros produtos.
+
+#### Scenario: Produto com duas campanhas
+- **WHEN** o operador está no catálogo num produto com duas campanhas e abre o comparativo
+- **THEN** a aplicação mostra as duas campanhas lado a lado com as vigentes alinhadas
+
+#### Scenario: Produto sem campanha
+- **WHEN** o produto não tem campanhas
+- **THEN** o catálogo não oferece comparativo (ou o oferece desabilitado); não há tela órfã
+
 ### Requirement: Links de LP e checkout aceitam URLs longas
 `linkLanding` e `linkCheckout` de `ProdutoAfiliado` SHALL aceitar strings de até 2048 caracteres (vazia persiste como `null`). O limite de 50 caracteres permanece exclusivo do `slug`. Create e update (modal do catálogo e API) SHALL persistir a URL completa.
 
@@ -88,8 +99,19 @@ O modal de criar/editar produto no Catálogo SHALL NOT incluir controle de uploa
 - **WHEN** o operador abre Editar em um produto do catálogo
 - **THEN** o modal não exibe input de arquivo CSV nem botão "Importar CSV"
 
+### Requirement: Observações do Produto no modal amplo
+O catálogo SHALL editar `ProdutoAfiliado.observacoes` no mesmo modal amplo de texto puro usado para Observações da Campanha — não num textarea curto embutido no form do produto. O rótulo SHALL ser Observações do Produto. A persistência continua no create/update já autenticado do produto.
+
+#### Scenario: Editar observações pelo catálogo
+- **WHEN** o operador abre Observações do Produto no catálogo, escreve uma particularidade e salva
+- **THEN** o sistema persiste em `ProdutoAfiliado.observacoes` e reabrir o modal mostra o mesmo texto
+
+#### Scenario: Form do produto sem textarea curto
+- **WHEN** o operador abre criar/editar produto no catálogo
+- **THEN** o form não exibe o textarea de duas linhas de observações; a edição desse campo passa pelo modal amplo
+
 ### Requirement: Status de presença no catálogo, ortogonal ao estado de campanha
-`ProdutoAfiliado.status` SHALL representar presença no catálogo (`ATIVO`|`PAUSADO`|`ARQUIVADO`), não fase de teste — o grão de decisão keep/kill vive em `Campanha.status` (`TESTANDO`|`ESCALANDO`|`PAUSADO`|`ENCERRADO`), que é independente. `ProdutoAfiliado.statusOperacional` (campo antigo que misturava os dois conceitos) fica deprecated, sem drop de coluna.
+`ProdutoAfiliado.status` SHALL representar presença no catálogo (`ATIVO`|`PAUSADO`|`ARQUIVADO`), não fase de teste — o grão de decisão keep/kill vive em `Campanha.status` (`TESTANDO`|`ESCALANDO`|`PAUSADO`|`ENCERRADO`). Pausar ou encerrar uma campanha NÃO SHALL alterar `ProdutoAfiliado.status`. A seta inversa (pausa/arquivo do produto ⇒ campanhas ativas pausadas) é o requisito “Pausa de produto cascateia campanhas ativas”. `ProdutoAfiliado.statusOperacional` permanece deprecated, sem drop de coluna, e NÃO SHALL alimentar leitura de capital, alerta ou viabilidade.
 
 #### Scenario: Produto ativo com campanha pausada
 - **WHEN** um `ProdutoAfiliado` está `ATIVO` no catálogo e uma de suas campanhas está `PAUSADO`
@@ -99,10 +121,110 @@ O modal de criar/editar produto no Catálogo SHALL NOT incluir controle de uploa
 - **WHEN** um produto tem uma campanha `TESTANDO` e outra `ESCALANDO`
 - **THEN** `ProdutoAfiliado.status` permanece `ATIVO`, refletindo só a presença no catálogo — as duas campanhas mantêm seus próprios estados
 
+### Requirement: Pausa de produto cascateia campanhas ativas
+Quando o operador grava `ProdutoAfiliado.status` como `PAUSADO` ou `ARQUIVADO`, o sistema SHALL, na mesma transação, transicionar toda `Campanha` daquele produto com `status` `TESTANDO` ou `ESCALANDO` para `PAUSADO` via o mecanismo canônico de mudança de status (grava `CampanhaStatusLog` com motivo indicando pausa/arquivo do produto). Campanhas já `ENCERRADO` ou `PAUSADO` NÃO SHALL ser alteradas. A pausa é registro operacional no Creator Engine — o sistema SHALL NOT escrever no Google Ads.
+
+#### Scenario: Pausar produto com campanha testando
+- **WHEN** o operador altera um produto `ATIVO` com uma campanha `TESTANDO` para `status = PAUSADO`
+- **THEN** a campanha passa a `PAUSADO`, o log registra o motivo de pausa do produto, e o produto fica `PAUSADO`
+
+#### Scenario: Campanha encerrada não é tocada
+- **WHEN** o produto tem uma campanha `ENCERRADO` e outra `ESCALANDO` e o operador arquiva o produto
+- **THEN** a `ESCALANDO` vira `PAUSADO` e a `ENCERRADO` permanece `ENCERRADO` com o `motivoEncerramento` intacto
+
+#### Scenario: Reativar produto não religa campanhas
+- **WHEN** o operador volta `ProdutoAfiliado.status` de `PAUSADO` para `ATIVO`
+- **THEN** o produto fica `ATIVO` e as campanhas permanecem no status em que estavam (pausadas)
+
+### Requirement: Campanha nova exige produto ATIVO
+O sistema SHALL recusar criar `Campanha` (API e modal `+ Campanha`) quando `ProdutoAfiliado.status` não for `ATIVO`.
+
+#### Scenario: Produto pausado recusa campanha nova
+- **WHEN** o operador tenta criar campanha num produto `PAUSADO`
+- **THEN** o sistema rejeita com erro de validação (422) e nenhuma campanha é criada
+
+#### Scenario: Produto ativo com irmãs pausadas aceita campanha nova
+- **WHEN** o produto está `ATIVO` e todas as campanhas existentes estão `PAUSADO` ou `ENCERRADO`
+- **THEN** o sistema permite criar uma campanha nova em `TESTANDO`
+
 ### Requirement: Limiares de decisão editáveis por produto
 O sistema SHALL permitir `ProdutoAfiliado.limiaresOverride` (JSON) para sobrescrever, por chave, os limiares globais de `LimiarGlobal` usados pelas regras de teste/escala/segmento daquele produto.
 
 #### Scenario: Override de piso de comissão
 - **WHEN** o operador define um override de `teste.pisoVolumeBuscaMensal` na ficha do produto
 - **THEN** as regras daquele produto usam o valor do override em vez do global
+
+### Requirement: Herança da Offer de origem no ProdutoAfiliado
+Na conversão Go! (oferta → produto), o sistema SHALL copiar para `ProdutoAfiliado`: `ofertaDecisaoId` (já existente, exposto como link), `conversionPoint`, `tipoProduto`, `vertical` (se o produto passar a ter o campo; senão exibir via join da Offer), `ltvEstimadoRebill`, `scoreCalculado` → `scoreOrigem` (somente leitura daí em diante), `budgetTesteAlocado`, `cpaAlvoBreakeven`, `criterioPausa`, `criterioEscala`, `nextReviewAt`, `domainUsed`, `comissaoValor`. Depois da cópia, budget e critérios de pausa/escala no produto são independentes da Offer.
+
+#### Scenario: Go! copia conversion point e score
+- **WHEN** o operador executa “Go! Criar Campanha” em oferta com `conversionPoint = VALID_CC_SUBMIT`, `scoreCalculado = 82` e `budgetTesteAlocado = 500`
+- **THEN** o `ProdutoAfiliado` nasce com esses valores, `scoreOrigem = 82`, e o catálogo exibe link clicável de volta ao Radar na oferta de origem
+
+#### Scenario: Score origem não acompanha re-score da Offer
+- **WHEN** a Offer é re-scorada para 90 depois do Go!
+- **THEN** `ProdutoAfiliado.scoreOrigem` permanece 82
+
+#### Scenario: Critério de pausa editável no produto
+- **WHEN** o operador altera `criterioPausa` no produto
+- **THEN** o texto do produto muda e `OfertaDecisao.criterioPausa` permanece o original
+
+#### Scenario: Produto sem oferta de origem
+- **WHEN** um produto é criado direto no catálogo (sem Go!)
+- **THEN** os campos herdados ficam `null` e não há link para o Radar
+
+### Requirement: Status operacional distinto do status comercial
+`ProdutoAfiliado` SHALL ter `statusOperacional` (`TESTANDO` | `ESCALANDO` | `PAUSADO` | `ENCERRADO`, nullable até o primeiro teste) independente de `status` comercial (`ATIVO` | `PAUSADO` | `ARQUIVADO`). A listagem do Catálogo SHALL exibir os dois.
+
+#### Scenario: Produto ativo comercialmente mas pausado na operação
+- **WHEN** `status = ATIVO` e `statusOperacional = PAUSADO`
+- **THEN** o catálogo mostra comercial Ativo e operacional Pausado — sem colapsar os dois num único selo
+
+#### Scenario: Default no Go!
+- **WHEN** o produto é criado pelo fluxo Go!
+- **THEN** `statusOperacional = TESTANDO` e `status = ATIVO`
+
+### Requirement: Datas de teste e de atualização de dados
+`ProdutoAfiliado` SHALL ter `dataInicioTeste` (DateTime, nullable, editável; auto-preenchida com `min(Campanha.dataInicio)` na criação da primeira campanha) e `dataUltimaAtualizacaoDados` (somente leitura, `max` dos snapshots).
+
+#### Scenario: Primeira campanha define início
+- **WHEN** a primeira campanha é criada com `dataInicio = 2026-08-01`
+- **THEN** `dataInicioTeste` do produto passa a 2026-08-01 se ainda era `null`
+
+#### Scenario: CSV atualiza a data dos dados
+- **WHEN** um snapshot com `dataSnapshot = 2026-08-14` é importado
+- **THEN** `dataUltimaAtualizacaoDados = 2026-08-14`
+
+### Requirement: Ficha operacional do Catálogo
+A UI do Catálogo SHALL exibir, por produto: link da oferta origem, vertical/tipo, conversion point, LTV estimado, score origem, moeda, sub-lista de contas Ads (via campanhas), domínio(s) em uso, datas de início/atualização, status operacional, `budgetTesteAlocado`, `cpaAlvoBreakeven`, rollups (`gastoTotalAcumulado`, `cpaReal`, `receitaConfirmadaAcumulada`, `roiReal`, `% budget consumido`), `nextReviewAt`, critérios de pausa/escala.
+
+#### Scenario: Conversion points diferentes não são tratados iguais
+- **WHEN** o catálogo lista um produto `SALE` e outro `VALID_CC_SUBMIT`
+- **THEN** cada um exibe o conversion point correspondente na ficha/listagem
+
+#### Scenario: CPA alvo visível
+- **WHEN** `cpaAlvoBreakeven` foi copiado ou calculado (`comissaoValor / (margemDesejadaPct/100)`)
+- **THEN** o valor aparece na ficha financeira do produto
+
+#### Scenario: Percentual de budget consumido
+- **WHEN** `gastoTotalAcumulado = 400` e `budgetTesteAlocado = 1000`
+- **THEN** a ficha mostra 40% de budget consumido
+
+### Requirement: comissaoValor e cpaAlvoBreakeven no produto
+`ProdutoAfiliado` SHALL persistir `comissaoValor` (Decimal, copiado da Offer) e `cpaAlvoBreakeven`. Se `cpaAlvoManual` é false (default), o sistema recalcula `cpaAlvoBreakeven = comissaoValor / (margemDesejadaPct/100)` com `margemDesejadaPct` default 100. Override manual seta `cpaAlvoManual = true` e não é sobrescrito pelo recálculo.
+
+#### Scenario: Cálculo default de breakeven
+- **WHEN** `comissaoValor = 83` e `margemDesejadaPct = 100` e `cpaAlvoManual = false`
+- **THEN** `cpaAlvoBreakeven = 83`
+
+#### Scenario: Override manual
+- **WHEN** o operador grava `cpaAlvoBreakeven = 50` explicitamente
+- **THEN** `cpaAlvoManual = true` e um recálculo posterior por mudança de comissão NÃO altera 50
+
+### Requirement: Campos financeiros de rollup visíveis e não editáveis
+A UI e a API de edição do produto MUST tratar `gastoTotalAcumulado`, `receitaConfirmadaAcumulada`, `roiReal`, `cpaReal` e `dataUltimaAtualizacaoDados` como somente leitura.
+
+#### Scenario: Formulário não oferece input de ROI
+- **WHEN** o operador abre a edição do produto
+- **THEN** ROI, gasto e receita acumulados aparecem como texto/indicadores, sem campos editáveis
 

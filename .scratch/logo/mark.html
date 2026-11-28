@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    @font-face {
+      font-family: "Oxanium";
+      src: url("Oxanium-Bold.ttf") format("truetype");
+      font-weight: 700;
+      font-style: normal;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 120px;
+      height: 120px;
+      overflow: hidden;
+      background: oklch(0.12 0.048 286);
+    }
+    .icon {
+      width: 120px;
+      height: 120px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background:
+        radial-gradient(circle at 50% 38%, oklch(0.22 0.08 310) 0%, oklch(0.12 0.048 286) 62%, oklch(0.09 0.04 285) 100%);
+    }
+    .ring {
+      position: absolute;
+      inset: 8px;
+      border-radius: 999px;
+      border: 1.5px solid color-mix(in oklch, oklch(0.70 0.24 330) 72%, transparent);
+      box-shadow:
+        0 0 8px oklch(0.62 0.28 330 / 0.35),
+        inset 0 0 10px oklch(0.62 0.28 330 / 0.12);
+    }
+    .ce {
+      font-family: Oxanium, sans-serif;
+      font-weight: 700;
+      font-size: 42px;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      color: oklch(0.74 0.21 330);
+      text-shadow: 0 0 8px oklch(0.62 0.28 330 / 0.65);
+      transform: translateY(-1px);
+    }
+  </style>
+</head>
+<body>
+  <div class="icon">
+    <div class="ring" aria-hidden="true"></div>
+    <div class="ce">CE</div>
+  </div>
+</body>
+</html>

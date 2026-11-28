@@ -4,11 +4,11 @@
 Ficha operacional da Campanha em `/afiliados/campanhas/[id]`: consulta e edição dos dados da campanha, registro de gasto acumulado via snapshot manual, e o catálogo como índice com link para essa ficha.
 ## Requirements
 ### Requirement: Ficha operacional da Campanha
-O sistema SHALL exibir uma ficha autenticada em `/afiliados/campanhas/[id]` com os dados da `Campanha`: `nomeCampanhaGoogleAds`, `geo`, `estrategia`, `papelConta`, `status`, `budgetDiarioDefinido`, `budgetTesteAlocado`, `contaTrafego` / `nomeContaAds`, `dataInicio` / `dataFim`, `linkPainelGoogleAds`, `moeda`, `linkBridge`, `tipoBridge`, `bridgeObservacoes`, `motivoEncerramento`, e o produto pai (nome + link para o catálogo). A ficha SHALL exibir também os rollups próprios da campanha (`gastoTotalAcumulado`, `receitaConfirmadaAcumulada`, `roiReal`, `cpaReal`, calculados a partir de vendas confirmadas) como somente leitura, distintos e ao lado dos valores reportados pelo Ads (`CampanhaSnapshot.receitaConfirmada`, rotulado como referência/auditoria). A ficha SHALL permitir editar os campos editáveis via `PATCH /api/afiliados/campanhas/[id]`.
+O sistema SHALL exibir uma ficha autenticada em `/afiliados/campanhas/[id]` com os dados da `Campanha`: `nomeCampanhaGoogleAds`, `geo`, `estrategia`, `papelConta`, `status`, `budgetDiarioDefinido`, `budgetTesteAlocado`, `contaTrafego` / `nomeContaAds`, `dataInicio` / `dataFim`, `linkPainelGoogleAds`, `moeda`, `linkBridge`, `tipoBridge`, `bridgeObservacoes`, `observacoes`, `motivoEncerramento`, e o produto pai (nome + link para o catálogo). A ficha SHALL exibir também os rollups próprios da campanha (`gastoTotalAcumulado`, `receitaConfirmadaAcumulada`, `roiReal`, `cpaReal`, calculados a partir de vendas confirmadas) como somente leitura, distintos e ao lado dos valores reportados pelo Ads (`CampanhaSnapshot.receitaConfirmada`, rotulado como referência/auditoria). A ficha SHALL permitir editar os campos editáveis via `PATCH /api/afiliados/campanhas/[id]`.
 
 #### Scenario: Abrir ficha existente
 - **WHEN** o operador autenticado navega para `/afiliados/campanhas/{id}` de uma campanha persistida
-- **THEN** a página mostra os campos da campanha, o nome do produto pai, e os dois conjuntos de números (rollup por venda vs. referência do Ads)
+- **THEN** a página mostra os campos da campanha (incluindo entrada para Observações da Campanha, distinta da bridge), o nome do produto pai, e os dois conjuntos de números (rollup por venda vs. referência do Ads)
 
 #### Scenario: Campanha inexistente
 - **WHEN** o id não corresponde a nenhuma `Campanha`
@@ -25,6 +25,21 @@ O sistema SHALL exibir uma ficha autenticada em `/afiliados/campanhas/[id]` com 
 #### Scenario: Não autenticado
 - **WHEN** um visitante sem sessão acessa a ficha ou o PATCH
 - **THEN** o sistema rejeita (redirect de auth ou 401)
+
+### Requirement: Observações da Campanha na ficha
+A ficha em `/afiliados/campanhas/[id]` SHALL expor Observações da Campanha como entrada distinta de “Observações da bridge”. Abrir essa entrada SHALL usar o modal amplo de texto puro. A ficha SHALL persistir o texto via `PATCH /api/afiliados/campanhas/[id]` no campo `observacoes`. `bridgeObservacoes` SHALL permanecer no bloco LP da ficha.
+
+#### Scenario: Abrir e gravar pela ficha
+- **WHEN** o operador autenticado abre Observações da Campanha na ficha, escreve um plano e salva
+- **THEN** o PATCH persiste `observacoes` e reabrir o modal mostra o mesmo texto
+
+#### Scenario: Bridge não recebe o dump
+- **WHEN** o operador grava Observações da Campanha
+- **THEN** `bridgeObservacoes` não muda
+
+#### Scenario: Campanha sem texto
+- **WHEN** `observacoes` é nulo
+- **THEN** a ficha ainda oferece abrir o editor, em estado vazio
 
 ### Requirement: Gasto manual via snapshot
 O sistema SHALL aceitar na ficha um input de gasto acumulado até uma data (`dataSnapshot`, default = hoje no fuso `America/Sao_Paulo`). O save MUST chamar `POST /api/afiliados/campanhas/[id]/snapshots` com `gasto` ≥ 0 e `dataSnapshot`. Unique `(campanhaId, dataSnapshot)`: data nova cria linha; mesma data substitui. Após a escrita o servidor MUST chamar `recomputeProdutoRollups(produtoId)`. A UI do produto continua tratando `gastoTotalAcumulado` como somente leitura. Não há UI de import CSV de campanha nesta capability.
@@ -75,11 +90,26 @@ O sistema SHALL tratar landing page bridge como atributo de `Campanha` (`linkBri
 - **THEN** cada campanha mantém seu próprio `linkBridge`/`tipoBridge`, comparáveis lado a lado na listagem
 
 ### Requirement: Histórico de status da campanha
-O sistema SHALL registrar toda mudança de `Campanha.status` em `CampanhaStatusLog` (mesmo formato de `PersonaStatusLog`: status anterior, novo status, timestamp, motivo opcional), exibido na ficha como histórico somente leitura.
+O sistema SHALL registrar toda mudança de `Campanha.status` em `CampanhaStatusLog` (mesmo formato de `PersonaStatusLog`: status anterior, novo status, timestamp, motivo opcional), exibido na ficha como histórico somente leitura. Isso inclui transições disparadas pelo cascade de `ProdutoAfiliado.status`.
 
 #### Scenario: Mudança de status gera log
 - **WHEN** o operador muda `Campanha.status` de `TESTANDO` para `ESCALANDO`
 - **THEN** o sistema cria uma entrada em `CampanhaStatusLog` com os dois status e o timestamp
+
+#### Scenario: Cascade do produto gera log
+- **WHEN** o produto é pausado e a campanha passa de `ESCALANDO` para `PAUSADO`
+- **THEN** o sistema cria uma entrada em `CampanhaStatusLog` com motivo de pausa do produto
+
+### Requirement: Log do cascade de pausa do produto
+Quando `Campanha.status` muda para `PAUSADO` porque o produto foi pausado ou arquivado, o sistema SHALL gravar `CampanhaStatusLog` com `statusAnterior`, `statusNovo = PAUSADO` e motivo que identifica a origem (pausa ou arquivo do produto). A ficha SHALL exibir essa linha no histórico. A ficha SHALL deixar explícito que a pausa no Creator Engine não pausa a campanha no Google Ads.
+
+#### Scenario: Histórico mostra origem produto
+- **WHEN** o operador pausa o produto e a campanha `TESTANDO` vira `PAUSADO`
+- **THEN** a ficha lista um log `TESTANDO → PAUSADO` com motivo de pausa do produto
+
+#### Scenario: Aviso de fronteira Ads
+- **WHEN** o operador abre a ficha de uma campanha `PAUSADO`
+- **THEN** a UI informa que o registro não escreve no Google Ads
 
 ### Requirement: Fila de decisão embutida na ficha
 A ficha SHALL exibir, somente leitura, os `ItemFila` abertos com `tipoAlvo=CAMPANHA` e `alvoId` daquela campanha.
@@ -87,4 +117,26 @@ A ficha SHALL exibir, somente leitura, os `ItemFila` abertos com `tipoAlvo=CAMPA
 #### Scenario: Item de fila visível na ficha
 - **WHEN** existe um `ItemFila` `ABERTO` para a campanha (ex.: teto de teste atingido)
 - **THEN** a ficha exibe o item, com link para confirmá-lo na tela de fila
+
+### Requirement: Quatro listas vigentes na ficha
+A ficha em `/afiliados/campanhas/[id]` SHALL exibir as vigentes de palavra-chave, dispositivo, local e público daquela campanha: status, CPC, cliques, impressões, vendas/conversões (U$), custo de conversão (U$), ajuste de lance (%). Palavra-chave SHALL incluir texto, correspondência, `validadoVisualmente` e `negativado`. Local e público SHALL incluir ROI da vigente. Os três dispositivos SHALL aparecer mesmo com métricas nulas. A ficha SHALL deixar explícito que lance e status são registro no Creator Engine (não escrevem no Google Ads) e que as métricas do índice são acumulado Ads, distintos do rollup por venda.
+
+#### Scenario: Ficha com palavra-chave e trio de dispositivos
+- **WHEN** a campanha tem uma palavra-chave vigente e os três dispositivos
+- **THEN** a ficha lista a palavra-chave e as três linhas de dispositivo com o lance vigente de cada
+
+#### Scenario: Sem locais nem públicos
+- **WHEN** a campanha não tem índices `LOCAL` nem `PUBLICO`
+- **THEN** a ficha mostra estado vazio nesses blocos e ainda lista os dispositivos
+
+### Requirement: Escrita manual de índice na ficha
+A ficha SHALL permitir criar palavra-chave, local e público, editar flags da palavra-chave, e registrar nova linha (status, lance %, métricas opcionais) em qualquer índice existente. Cada gravação de linha SHALL ser append. A UI NÃO SHALL oferecer criar dispositivo extra.
+
+#### Scenario: Operador sobe lance do desktop
+- **WHEN** o operador grava `ajusteLancePct = 15` no dispositivo `COMPUTADOR`
+- **THEN** a ficha reexibe vigente 15% nesse dispositivo
+
+#### Scenario: Operador adiciona público
+- **WHEN** o operador cria público com rótulo `masculino 45-54` e lance `10`
+- **THEN** a ficha passa a listar esse público como vigente
 

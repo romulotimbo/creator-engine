@@ -14,7 +14,9 @@ jobs:
       compose_file: docker-compose.prod.yml
       migrate_service: migrate
       # não tocar no serviço 'postgres' (banco compartilhado) durante o deploy
-      services: "creator-engine-api creator-engine-render"
+      # creator-engine-render fica de fora: profile `estudio` no compose; a imagem
+      # -render continua no array abaixo para a reativação não partir do zero.
+      services: "creator-engine-api"
       images: >-
         [
           {"suffix":"-api","dockerfile":"Dockerfile","context":".","build_args":"","target":""},

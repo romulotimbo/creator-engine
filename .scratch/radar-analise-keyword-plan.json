@@ -1,0 +1,2221 @@
+{
+  "geradoEm": "2026-09-27",
+  "fonte": "OfertaDecisao",
+  "statusDecisao": "ANALISE",
+  "totalOfertas": 45,
+  "totalChamadas": 68,
+  "totalPendencias": 0,
+  "chamadas": [
+    {
+      "ofertaDecisaoId": "cmt1xqg1w003gnv019xh0w6bw",
+      "nome": "AI-Influencer System",
+      "nomeSemente": "AI-Influencer System",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "DE",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1001",
+        "geoTargetConstant": "geoTargetConstants/2276",
+        "keywordSeed": [
+          "ai-influencer system",
+          "ai-influencer system review",
+          "buy ai-influencer system"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "ai-influencer"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmt1xqg1w003gnv019xh0w6bw",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9ccbge00m7n2012vp4oo6c",
+      "nome": "AquaFusion Hydrogen Bottle CTC $79.99 Accepts Paypal",
+      "nomeSemente": "AquaFusion Hydrogen Bottle",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "aquafusion hydrogen bottle",
+          "aquafusion hydrogen bottle review",
+          "buy aquafusion hydrogen bottle"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "aquafusion"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9ccbge00m7n2012vp4oo6c",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc8av00aen2018wxt5cbg",
+      "nome": "BloodPril",
+      "nomeSemente": "BloodPril",
+      "tipoProduto": null,
+      "brandBiddingPermitido": false,
+      "volumeBuscaMensalAtual": null,
+      "geo": "US",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2840",
+        "keywordSeed": [
+          "bloodpril",
+          "bloodpril review",
+          "buy bloodpril"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": true,
+        "marca": "bloodpril"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc8av00aen2018wxt5cbg",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cmsovgrch002ck901n6ulc26s",
+      "nome": "BurnGummy",
+      "nomeSemente": "BurnGummy",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "US",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2840",
+        "keywordSeed": [
+          "burngummy",
+          "burngummy review",
+          "buy burngummy",
+          "burngummy ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "burngummy"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmsovgrch002ck901n6ulc26s",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cmufhnfe200ganz01z8k10xuk",
+      "nome": "Camhandy Dash Cam",
+      "nomeSemente": "Camhandy Dash Cam",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "CA",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2124",
+        "keywordSeed": [
+          "camhandy dash cam",
+          "camhandy dash cam review",
+          "buy camhandy dash cam"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "camhandy"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmufhnfe200ganz01z8k10xuk",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cmufhnfe200ganz01z8k10xuk",
+      "nome": "Camhandy Dash Cam",
+      "nomeSemente": "Camhandy Dash Cam",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "MX",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1003",
+        "geoTargetConstant": "geoTargetConstants/2484",
+        "keywordSeed": [
+          "camhandy dash cam",
+          "camhandy dash cam review",
+          "buy camhandy dash cam"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "camhandy"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmufhnfe200ganz01z8k10xuk",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cmufhnfe200ganz01z8k10xuk",
+      "nome": "Camhandy Dash Cam",
+      "nomeSemente": "Camhandy Dash Cam",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "US",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2840",
+        "keywordSeed": [
+          "camhandy dash cam",
+          "camhandy dash cam review",
+          "buy camhandy dash cam"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "camhandy"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmufhnfe200ganz01z8k10xuk",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc80u0099n201dx683nrh",
+      "nome": "Cholibrium| Heart Health Offer Huge Market",
+      "nomeSemente": "Cholibrium",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "cholibrium",
+          "cholibrium review",
+          "buy cholibrium",
+          "cholibrium ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "cholibrium"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc80u0099n201dx683nrh",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc6gs003xn201mk45ba6n",
+      "nome": "CoreGLP Diet DTC LP",
+      "nomeSemente": "CoreGLP Diet",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "AT",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1001",
+        "geoTargetConstant": "geoTargetConstants/2040",
+        "keywordSeed": [
+          "coreglp diet",
+          "coreglp diet review",
+          "buy coreglp diet"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "coreglp"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc6gs003xn201mk45ba6n",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc6gs003xn201mk45ba6n",
+      "nome": "CoreGLP Diet DTC LP",
+      "nomeSemente": "CoreGLP Diet",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "BE",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1002",
+        "geoTargetConstant": "geoTargetConstants/2056",
+        "keywordSeed": [
+          "coreglp diet",
+          "coreglp diet review",
+          "buy coreglp diet"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "coreglp"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc6gs003xn201mk45ba6n",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      },
+      "nota": "BE com idioma francês (languageConstants/1002)"
+    },
+    {
+      "ofertaDecisaoId": "cms9cc6gs003xn201mk45ba6n",
+      "nome": "CoreGLP Diet DTC LP",
+      "nomeSemente": "CoreGLP Diet",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "CH",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1001",
+        "geoTargetConstant": "geoTargetConstants/2756",
+        "keywordSeed": [
+          "coreglp diet",
+          "coreglp diet review",
+          "buy coreglp diet"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "coreglp"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc6gs003xn201mk45ba6n",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc6gs003xn201mk45ba6n",
+      "nome": "CoreGLP Diet DTC LP",
+      "nomeSemente": "CoreGLP Diet",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "DE",
+      "nota": "GE no radar é Alemanha. Mesma chamada: geoTargetConstants/2276.",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1001",
+        "geoTargetConstant": "geoTargetConstants/2276",
+        "keywordSeed": [
+          "coreglp diet",
+          "coreglp diet review",
+          "buy coreglp diet"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "coreglp"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc6gs003xn201mk45ba6n",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc6gs003xn201mk45ba6n",
+      "nome": "CoreGLP Diet DTC LP",
+      "nomeSemente": "CoreGLP Diet",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "FR",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1002",
+        "geoTargetConstant": "geoTargetConstants/2250",
+        "keywordSeed": [
+          "coreglp diet",
+          "coreglp diet review",
+          "buy coreglp diet"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "coreglp"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc6gs003xn201mk45ba6n",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cmufhnf9l00g8nz01f30pjh1r",
+      "nome": "DashOne Pro Dash Cam",
+      "nomeSemente": "DashOne Pro Dash Cam",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "dashone pro dash cam",
+          "dashone pro dash cam review",
+          "buy dashone pro dash cam"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "dashone"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmufhnf9l00g8nz01f30pjh1r",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cmufhnbcw00ebnz01dsadbu6m",
+      "nome": "Eco Fuel CTC $39.95 Accepts Paypal",
+      "nomeSemente": "Eco Fuel",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "eco fuel",
+          "eco fuel review",
+          "buy eco fuel"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "eco"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmufhnbcw00ebnz01dsadbu6m",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc6ss004mn201p4srcpwj",
+      "nome": "EMSense Triple-Technology Massager Higher CTC Accepts Paypal Including Checkout Event Tracking",
+      "nomeSemente": "EMSense Triple-Technology Massager",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "emsense triple-technology massager",
+          "emsense triple-technology massager review",
+          "buy emsense triple-technology massager"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "emsense"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc6ss004mn201p4srcpwj",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc6v4004wn201xtt6tvq2",
+      "nome": "Energy Revolution System",
+      "nomeSemente": "Energy Revolution System",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "energy revolution system",
+          "energy revolution system review",
+          "buy energy revolution system"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "energy"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc6v4004wn201xtt6tvq2",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cmufhnbm500einz01t7ds0iou",
+      "nome": "Ergo Pillow",
+      "nomeSemente": "Ergo Pillow",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "US",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2840",
+        "keywordSeed": [
+          "ergo pillow",
+          "ergo pillow review",
+          "buy ergo pillow"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "ergo"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmufhnbm500einz01t7ds0iou",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cmufhnbj900eenz01iz31qjcx",
+      "nome": "Erodus ME Subscription",
+      "nomeSemente": "Erodus ME Subscription",
+      "tipoProduto": null,
+      "brandBiddingPermitido": false,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "erodus me subscription",
+          "erodus me subscription review",
+          "buy erodus me subscription"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": true,
+        "marca": "erodus"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmufhnbj900eenz01iz31qjcx",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cmsovh09e003qk901vl3iwn7p",
+      "nome": "**HOT** Erodus Testosterone ~ CTC 44.99",
+      "nomeSemente": "Erodus Testosterone",
+      "tipoProduto": null,
+      "brandBiddingPermitido": false,
+      "volumeBuscaMensalAtual": null,
+      "geo": "US",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2840",
+        "keywordSeed": [
+          "erodus testosterone",
+          "erodus testosterone review",
+          "buy erodus testosterone"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": true,
+        "marca": "erodus"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmsovh09e003qk901vl3iwn7p",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc9qv00gan201bgiy3a05",
+      "nome": "Flush Factor Plus",
+      "nomeSemente": "Flush Factor Plus",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "AU",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2036",
+        "keywordSeed": [
+          "flush factor plus",
+          "flush factor plus review",
+          "buy flush factor plus",
+          "flush factor plus ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "flush"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc9qv00gan201bgiy3a05",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc9qv00gan201bgiy3a05",
+      "nome": "Flush Factor Plus",
+      "nomeSemente": "Flush Factor Plus",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "CA",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2124",
+        "keywordSeed": [
+          "flush factor plus",
+          "flush factor plus review",
+          "buy flush factor plus",
+          "flush factor plus ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "flush"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc9qv00gan201bgiy3a05",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc9qv00gan201bgiy3a05",
+      "nome": "Flush Factor Plus",
+      "nomeSemente": "Flush Factor Plus",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "IR",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2372",
+        "keywordSeed": [
+          "flush factor plus",
+          "flush factor plus review",
+          "buy flush factor plus",
+          "flush factor plus ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "flush"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc9qv00gan201bgiy3a05",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      },
+      "nota": "IR tratado como Irlanda (geoTargetConstants/2372)"
+    },
+    {
+      "ofertaDecisaoId": "cms9cc9qv00gan201bgiy3a05",
+      "nome": "Flush Factor Plus",
+      "nomeSemente": "Flush Factor Plus",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "NZ",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2554",
+        "keywordSeed": [
+          "flush factor plus",
+          "flush factor plus review",
+          "buy flush factor plus",
+          "flush factor plus ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "flush"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc9qv00gan201bgiy3a05",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc9qv00gan201bgiy3a05",
+      "nome": "Flush Factor Plus",
+      "nomeSemente": "Flush Factor Plus",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "UK",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2826",
+        "keywordSeed": [
+          "flush factor plus",
+          "flush factor plus review",
+          "buy flush factor plus",
+          "flush factor plus ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "flush"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc9qv00gan201bgiy3a05",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc9qv00gan201bgiy3a05",
+      "nome": "Flush Factor Plus",
+      "nomeSemente": "Flush Factor Plus",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "US",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2840",
+        "keywordSeed": [
+          "flush factor plus",
+          "flush factor plus review",
+          "buy flush factor plus",
+          "flush factor plus ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "flush"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc9qv00gan201bgiy3a05",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9ccg9w00sxn20114jwcb0g",
+      "nome": "FSX24 Diet",
+      "nomeSemente": "FSX24 Diet",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "fsx24 diet",
+          "fsx24 diet review",
+          "buy fsx24 diet"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "fsx24"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9ccg9w00sxn20114jwcb0g",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cmu1o5xss000cnz01tjpmlk2c",
+      "nome": "GLpatches",
+      "nomeSemente": "GLpatches",
+      "tipoProduto": null,
+      "brandBiddingPermitido": false,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "glpatches",
+          "glpatches review",
+          "buy glpatches"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": true,
+        "marca": "glpatches"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmu1o5xss000cnz01tjpmlk2c",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc7790063n2013j8bc5t8",
+      "nome": "GLPro",
+      "nomeSemente": "GLPro",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "glpro",
+          "glpro review",
+          "buy glpro"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "glpro"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc7790063n2013j8bc5t8",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc8vz00d1n201rn57hfjb",
+      "nome": "Glucotide",
+      "nomeSemente": "Glucotide",
+      "tipoProduto": null,
+      "brandBiddingPermitido": false,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "glucotide",
+          "glucotide review",
+          "buy glucotide"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": true,
+        "marca": "glucotide"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc8vz00d1n201rn57hfjb",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc6up004vn20192vo948y",
+      "nome": "InstaDoodle",
+      "nomeSemente": "InstaDoodle",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "instadoodle",
+          "instadoodle review",
+          "buy instadoodle"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "instadoodle"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc6up004vn20192vo948y",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms8b0cto0003n201unm8rrgl",
+      "nome": "Jellytide",
+      "nomeSemente": "Jellytide",
+      "tipoProduto": null,
+      "brandBiddingPermitido": false,
+      "volumeBuscaMensalAtual": null,
+      "geo": "US",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2840",
+        "keywordSeed": [
+          "jellytide",
+          "jellytide review",
+          "buy jellytide"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": true,
+        "marca": "jellytide"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms8b0cto0003n201unm8rrgl",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc6b8003pn201qwziyecg",
+      "nome": "Jetterix Pressure Nozzle CTC $59.99 Accepts Paypal Including Checkout Event Tracking",
+      "nomeSemente": "Jetterix Pressure Nozzle",
+      "tipoProduto": "ECOM",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "jetterix pressure nozzle",
+          "jetterix pressure nozzle review",
+          "buy jetterix pressure nozzle"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "jetterix"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc6b8003pn201qwziyecg",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc6s7004jn2016k9pwg8w",
+      "nome": "JointBrex",
+      "nomeSemente": "JointBrex",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": false,
+      "volumeBuscaMensalAtual": null,
+      "geo": "US",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2840",
+        "keywordSeed": [
+          "jointbrex",
+          "jointbrex review",
+          "buy jointbrex",
+          "jointbrex ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": true,
+        "marca": "jointbrex"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc6s7004jn2016k9pwg8w",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc6tv004sn201527hjdha",
+      "nome": "Kinzeno Massage Gel",
+      "nomeSemente": "Kinzeno Massage Gel",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": false,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "kinzeno massage gel",
+          "kinzeno massage gel review",
+          "buy kinzeno massage gel",
+          "kinzeno massage gel ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": true,
+        "marca": "kinzeno"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc6tv004sn201527hjdha",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc6wg004zn201ya6tgijl",
+      "nome": "Lulutox Detox Tea",
+      "nomeSemente": "Lulutox Detox Tea",
+      "tipoProduto": null,
+      "brandBiddingPermitido": false,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "lulutox detox tea",
+          "lulutox detox tea review",
+          "buy lulutox detox tea"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": true,
+        "marca": "lulutox"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc6wg004zn201ya6tgijl",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cmsovgpjz001yk901agjzir6p",
+      "nome": "Matsato Osuren knife",
+      "nomeSemente": "Matsato Osuren knife",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "matsato osuren knife",
+          "matsato osuren knife review",
+          "buy matsato osuren knife"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "matsato"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmsovgpjz001yk901agjzir6p",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc7zh0094n201aimxmhle",
+      "nome": "MaxForce",
+      "nomeSemente": "MaxForce",
+      "tipoProduto": null,
+      "brandBiddingPermitido": false,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "maxforce",
+          "maxforce review",
+          "buy maxforce"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": true,
+        "marca": "maxforce"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc7zh0094n201aimxmhle",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cmsovgp8i001sk901yv5ihjpc",
+      "nome": "**NEW** MedicGLP Diet",
+      "nomeSemente": "MedicGLP Diet",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "medicglp diet",
+          "medicglp diet review",
+          "buy medicglp diet"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "medicglp"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmsovgp8i001sk901yv5ihjpc",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cmufhnbll00ehnz01oc93cmfu",
+      "nome": "Melara Air Pillow",
+      "nomeSemente": "Melara Air Pillow",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "melara air pillow",
+          "melara air pillow review",
+          "buy melara air pillow"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "melara"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmufhnbll00ehnz01oc93cmfu",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc6t9004on201kdttpryk",
+      "nome": "Melara Max Accepts Paypal Including Checkout Event Tracking",
+      "nomeSemente": "Melara Max",
+      "tipoProduto": "ECOM",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "melara max",
+          "melara max review",
+          "buy melara max"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "melara"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc6t9004on201kdttpryk",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc9op00ftn20149ug9npu",
+      "nome": "MemFrame CTC 149.95 GBP Accepts Paypal Including Checkout Event Tracking",
+      "nomeSemente": "MemFrame",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "AT",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1001",
+        "geoTargetConstant": "geoTargetConstants/2040",
+        "keywordSeed": [
+          "memframe",
+          "memframe review",
+          "buy memframe"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "memframe"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc9op00ftn20149ug9npu",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc9op00ftn20149ug9npu",
+      "nome": "MemFrame CTC 149.95 GBP Accepts Paypal Including Checkout Event Tracking",
+      "nomeSemente": "MemFrame",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "AU",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2036",
+        "keywordSeed": [
+          "memframe",
+          "memframe review",
+          "buy memframe"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "memframe"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc9op00ftn20149ug9npu",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc9op00ftn20149ug9npu",
+      "nome": "MemFrame CTC 149.95 GBP Accepts Paypal Including Checkout Event Tracking",
+      "nomeSemente": "MemFrame",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "DE",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1001",
+        "geoTargetConstant": "geoTargetConstants/2276",
+        "keywordSeed": [
+          "memframe",
+          "memframe review",
+          "buy memframe"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "memframe"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc9op00ftn20149ug9npu",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc9op00ftn20149ug9npu",
+      "nome": "MemFrame CTC 149.95 GBP Accepts Paypal Including Checkout Event Tracking",
+      "nomeSemente": "MemFrame",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "FR",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1002",
+        "geoTargetConstant": "geoTargetConstants/2250",
+        "keywordSeed": [
+          "memframe",
+          "memframe review",
+          "buy memframe"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "memframe"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc9op00ftn20149ug9npu",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc9op00ftn20149ug9npu",
+      "nome": "MemFrame CTC 149.95 GBP Accepts Paypal Including Checkout Event Tracking",
+      "nomeSemente": "MemFrame",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "UK",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2826",
+        "keywordSeed": [
+          "memframe",
+          "memframe review",
+          "buy memframe"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "memframe"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc9op00ftn20149ug9npu",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc9op00ftn20149ug9npu",
+      "nome": "MemFrame CTC 149.95 GBP Accepts Paypal Including Checkout Event Tracking",
+      "nomeSemente": "MemFrame",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "US",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2840",
+        "keywordSeed": [
+          "memframe",
+          "memframe review",
+          "buy memframe"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "memframe"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc9op00ftn20149ug9npu",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc6rf004dn201o19veuat",
+      "nome": "Memocept",
+      "nomeSemente": "Memocept",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": false,
+      "volumeBuscaMensalAtual": 140000,
+      "geo": "US",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2840",
+        "keywordSeed": [
+          "memocept",
+          "memocept review",
+          "buy memocept",
+          "memocept ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": true,
+        "marca": "memocept"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc6rf004dn201o19veuat",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc79n006cn201gc03zw7s",
+      "nome": "Neuro Serge",
+      "nomeSemente": "Neuro Serge",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "neuro serge",
+          "neuro serge review",
+          "buy neuro serge"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "neuro"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc79n006cn201gc03zw7s",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc8vl00cwn2012f2mnd6l",
+      "nome": "ProDentim",
+      "nomeSemente": "ProDentim",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "prodentim",
+          "prodentim review",
+          "buy prodentim",
+          "prodentim ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "prodentim"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc8vl00cwn2012f2mnd6l",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cmufhnbrb00ennz016ue0i6yi",
+      "nome": "Produce Cleaner PuriBreeze CTC $99.99",
+      "nomeSemente": "Produce Cleaner PuriBreeze",
+      "tipoProduto": "ECOM",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "produce cleaner puribreeze",
+          "produce cleaner puribreeze review",
+          "buy produce cleaner puribreeze"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "produce"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmufhnbrb00ennz016ue0i6yi",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc7o70083n2013qiiuskm",
+      "nome": "ProNail Complex Huge Commissions On Unique Antifungal Mist Spray",
+      "nomeSemente": "ProNail Complex",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": 24544,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "pronail complex",
+          "pronail complex review",
+          "buy pronail complex"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "pronail"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc7o70083n2013qiiuskm",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cmsovgovn001pk9015uggrs5i",
+      "nome": "Pulsetto Lite",
+      "nomeSemente": "Pulsetto Lite",
+      "tipoProduto": "ECOM",
+      "brandBiddingPermitido": false,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "pulsetto lite",
+          "pulsetto lite review",
+          "buy pulsetto lite"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": true,
+        "marca": "pulsetto"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmsovgovn001pk9015uggrs5i",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cchx200ykn201lk04n9j4",
+      "nome": "RecovrKnee CTC AU$119.95 Accepts Paypal Including Checkout Event Tracking",
+      "nomeSemente": "RecovrKnee",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "recovrknee",
+          "recovrknee review",
+          "buy recovrknee"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "recovrknee"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cchx200ykn201lk04n9j4",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc6x70051n2013aj5rxo2",
+      "nome": "Ryoko Pro Wifi Router Adv",
+      "nomeSemente": "Ryoko Pro Wifi Router",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "ryoko pro wifi router",
+          "ryoko pro wifi router review",
+          "buy ryoko pro wifi router"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "ryoko"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc6x70051n2013aj5rxo2",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9ccgao00szn201a5edr3az",
+      "nome": "SavourFresh CTC $79.99 Accepts Paypal",
+      "nomeSemente": "SavourFresh",
+      "tipoProduto": "ECOM",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "savourfresh",
+          "savourfresh review",
+          "buy savourfresh"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "savourfresh"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9ccgao00szn201a5edr3az",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc6yg0057n2016dnwv7o9",
+      "nome": "The Genius Song",
+      "nomeSemente": "The Genius Song",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "the genius song",
+          "the genius song review",
+          "buy the genius song"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "the genius song"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc6yg0057n2016dnwv7o9",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cmufhnb9o00e9nz011396ystc",
+      "nome": "Ultra Air Cooler",
+      "nomeSemente": "Ultra Air Cooler",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "ultra air cooler",
+          "ultra air cooler review",
+          "buy ultra air cooler"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "ultra"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cmufhnb9o00e9nz011396ystc",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc75p005un201ks9qhc3p",
+      "nome": "Vigortrix",
+      "nomeSemente": "Vigortrix",
+      "tipoProduto": null,
+      "brandBiddingPermitido": false,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "vigortrix",
+          "vigortrix review",
+          "buy vigortrix"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": true,
+        "marca": "vigortrix"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc75p005un201ks9qhc3p",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9cc8y600dnn201f86yq694",
+      "nome": "VoltCore CTC $59.99 Accepts Paypal",
+      "nomeSemente": "VoltCore",
+      "tipoProduto": null,
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "GLOBAL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstants": [],
+        "keywordSeed": [
+          "voltcore",
+          "voltcore review",
+          "buy voltcore"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "voltcore"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9cc8y600dnn201f86yq694",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9ccarz00khn201rh7zn5w9",
+      "nome": "Whispeara MW",
+      "nomeSemente": "Whispeara MW",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "AU",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2036",
+        "keywordSeed": [
+          "whispeara mw",
+          "whispeara mw review",
+          "buy whispeara mw",
+          "whispeara mw ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "whispeara"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9ccarz00khn201rh7zn5w9",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9ccarz00khn201rh7zn5w9",
+      "nome": "Whispeara MW",
+      "nomeSemente": "Whispeara MW",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "DE",
+      "nota": "GE no radar é Alemanha. Mesma chamada: geoTargetConstants/2276.",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1001",
+        "geoTargetConstant": "geoTargetConstants/2276",
+        "keywordSeed": [
+          "whispeara mw",
+          "whispeara mw review",
+          "buy whispeara mw",
+          "whispeara mw ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "whispeara"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9ccarz00khn201rh7zn5w9",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9ccarz00khn201rh7zn5w9",
+      "nome": "Whispeara MW",
+      "nomeSemente": "Whispeara MW",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "DK",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1009",
+        "geoTargetConstant": "geoTargetConstants/2208",
+        "keywordSeed": [
+          "whispeara mw",
+          "whispeara mw review",
+          "buy whispeara mw",
+          "whispeara mw ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "whispeara"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9ccarz00khn201rh7zn5w9",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9ccarz00khn201rh7zn5w9",
+      "nome": "Whispeara MW",
+      "nomeSemente": "Whispeara MW",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "FR",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1002",
+        "geoTargetConstant": "geoTargetConstants/2250",
+        "keywordSeed": [
+          "whispeara mw",
+          "whispeara mw review",
+          "buy whispeara mw",
+          "whispeara mw ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "whispeara"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9ccarz00khn201rh7zn5w9",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9ccarz00khn201rh7zn5w9",
+      "nome": "Whispeara MW",
+      "nomeSemente": "Whispeara MW",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "NL",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1010",
+        "geoTargetConstant": "geoTargetConstants/2528",
+        "keywordSeed": [
+          "whispeara mw",
+          "whispeara mw review",
+          "buy whispeara mw",
+          "whispeara mw ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "whispeara"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9ccarz00khn201rh7zn5w9",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9ccarz00khn201rh7zn5w9",
+      "nome": "Whispeara MW",
+      "nomeSemente": "Whispeara MW",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "SE",
+      "nota": "SW no radar é Suécia. Mesma chamada: geoTargetConstants/2752.",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1015",
+        "geoTargetConstant": "geoTargetConstants/2752",
+        "keywordSeed": [
+          "whispeara mw",
+          "whispeara mw review",
+          "buy whispeara mw",
+          "whispeara mw ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "whispeara"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9ccarz00khn201rh7zn5w9",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9ccarz00khn201rh7zn5w9",
+      "nome": "Whispeara MW",
+      "nomeSemente": "Whispeara MW",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "UK",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2826",
+        "keywordSeed": [
+          "whispeara mw",
+          "whispeara mw review",
+          "buy whispeara mw",
+          "whispeara mw ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "whispeara"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9ccarz00khn201rh7zn5w9",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    },
+    {
+      "ofertaDecisaoId": "cms9ccarz00khn201rh7zn5w9",
+      "nome": "Whispeara MW",
+      "nomeSemente": "Whispeara MW",
+      "tipoProduto": "NUTRACEUTICO_TRIAL",
+      "brandBiddingPermitido": true,
+      "volumeBuscaMensalAtual": null,
+      "geo": "US",
+      "keywordPlan": {
+        "keywordPlanNetwork": "GOOGLE_SEARCH",
+        "pageSize": 80,
+        "languageConstant": "languageConstants/1000",
+        "geoTargetConstant": "geoTargetConstants/2840",
+        "keywordSeed": [
+          "whispeara mw",
+          "whispeara mw review",
+          "buy whispeara mw",
+          "whispeara mw ingredients"
+        ]
+      },
+      "filtros": {
+        "volumeMinimo": 300,
+        "maxTermos": 12,
+        "excluirMarca": false,
+        "marca": "whispeara"
+      },
+      "gravacao": {
+        "alvo": "ofertaDecisaoId",
+        "ofertaDecisaoId": "cms9ccarz00khn201rh7zn5w9",
+        "fonte": "GOOGLE_KEYWORD_PLANNER",
+        "unidade": "ABSOLUTO"
+      }
+    }
+  ],
+  "pendencias": [],
+  "aliasesGeo": {
+    "GE": { "pais": "Alemanha", "geo": "DE", "geoTargetConstant": "geoTargetConstants/2276", "languageConstant": "languageConstants/1001" },
+    "SW": { "pais": "Suécia", "geo": "SE", "geoTargetConstant": "geoTargetConstants/2752", "languageConstant": "languageConstants/1015" }
+  },
+  "geoMundial": {
+    "significa": "geoPrioritario vazio e GLOBAL são o mesmo caso: rodar sem limite de país",
+    "keywordPlan": "geoTargetConstants vazio = todos os países no GenerateKeywordIdeas",
+    "idioma": "languageConstants/1000 (inglês). A API ainda exige um idioma; os nomes das ofertas estão em inglês."
+  }
+}
