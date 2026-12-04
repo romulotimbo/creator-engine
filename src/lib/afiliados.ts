@@ -156,9 +156,9 @@ export const SATURACAO_AFILIADOS_LABELS: Record<string, string> = {
 }
 
 export const ESTRATEGIA_CAMPANHA_LABELS: Record<string, string> = {
-  REVIEW_BOTTOM_FUNNEL: "Review bottom-funnel",
-  GENERIC_TOP_FUNNEL: "Generic top-funnel",
-  BRANDED_BIDDING: "Branded bidding",
+  REVIEW_BOTTOM_FUNNEL: "Review de fundo de funil",
+  GENERIC_TOP_FUNNEL: "Genérica de topo de funil",
+  BRANDED_BIDDING: "Lance em marca",
 }
 
 export const STATUS_OPERACIONAL_LABELS: Record<string, string> = {
@@ -177,8 +177,8 @@ export const tipoBridgeEnum = z.enum(["TSL", "VSL", "ADVERTORIAL", "QUIZ", "REVI
 export const motivoEncerramentoEnum = z.enum(["FALHA_EXECUCAO", "FALHA_MERCADO"])
 
 export const TIPO_BRIDGE_LABELS: Record<string, string> = {
-  TSL: "TSL",
-  VSL: "VSL",
+  TSL: "Página de vendas (TSL)",
+  VSL: "Vídeo de vendas (VSL)",
   ADVERTORIAL: "Advertorial",
   QUIZ: "Quiz",
   REVIEW: "Review",

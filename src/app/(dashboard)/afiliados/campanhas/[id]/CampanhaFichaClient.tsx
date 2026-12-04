@@ -86,10 +86,10 @@ export type CampanhaFichaData = {
 }
 
 const RITMO_ENTREGA_LABELS: Record<string, string> = {
-  ABAIXO: "⚠️ Abaixo do budget diário — campanha pode ter parado de entregar",
-  NORMAL: "✅ Ritmo de entrega normal",
-  ACIMA: "📈 Acima do budget diário (overdelivery)",
-  SEM_BUDGET: "Budget diário não definido",
+  ABAIXO: "Abaixo do budget diário. A campanha pode ter parado de entregar.",
+  NORMAL: "Ritmo de entrega normal.",
+  ACIMA: "Acima do budget diário.",
+  SEM_BUDGET: "Budget diário não definido.",
 }
 
 type ContaOption = { id: string; nome: string; slug: string }
@@ -104,12 +104,23 @@ function todaySaoPaulo(): string {
 }
 
 function money(v: number | null, moeda = "USD") {
-  if (v == null) return "—"
+  if (v == null) return "sem dado"
   try {
-    return v.toLocaleString("en-US", { style: "currency", currency: moeda, minimumFractionDigits: 2 })
+    return v.toLocaleString("pt-BR", { style: "currency", currency: moeda, minimumFractionDigits: 2 })
   } catch {
-    return `${v.toFixed(2)}`
+    return v.toFixed(2)
   }
+}
+
+function roiTexto(v: number | null) {
+  if (v == null) return "sem dado"
+  return `${(v * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
+}
+
+function dataBr(iso: string) {
+  const [y, m, d] = iso.slice(0, 10).split("-")
+  if (!y || !m || !d) return iso
+  return `${d}/${m}/${y}`
 }
 
 export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData }) {
@@ -137,7 +148,10 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
   const [motivoEncerramento, setMotivoEncerramento] = useState(initial.motivoEncerramento || "")
   const [contas, setContas] = useState<ContaOption[]>([])
   const [saving, setSaving] = useState(false)
+  const [savingStatus, setSavingStatus] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [erroOnde, setErroOnde] = useState<"status" | "cadastro" | "ajuste" | "gasto" | null>(null)
+  const [nota, setNota] = useState<string | null>(null)
 
   const [gasto, setGasto] = useState("")
   const [gastoData, setGastoData] = useState(todaySaoPaulo)
@@ -155,6 +169,8 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
     e.preventDefault()
     setSavingAjuste(true)
     setError(null)
+    setErroOnde(null)
+    setNota(null)
     try {
       const res = await fetch(apiUrl(`/api/afiliados/campanhas/${initial.id}/ajustes`), {
         method: "POST",
@@ -168,13 +184,14 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
         }),
       })
       const b = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(typeof b.error === "string" ? b.error : "Falha ao registrar ajuste")
+      if (!res.ok) throw new Error(typeof b.error === "string" ? b.error : "Não foi possível registrar o ajuste.")
       setAjusteAnterior("")
       setAjusteNovo("")
       setAjusteMotivo("")
       router.refresh()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Falha")
+      setErroOnde("ajuste")
+      setError(err instanceof Error ? err.message : "Não foi possível registrar o ajuste.")
     } finally {
       setSavingAjuste(false)
     }
@@ -189,10 +206,54 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
       .catch(() => {})
   }, [])
 
+  async function alterarStatus(e: React.FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setErroOnde(null)
+    setNota(null)
+    if (status === "ENCERRADO" && !motivoEncerramento) {
+      setErroOnde("status")
+      setError("Escolha o motivo do encerramento.")
+      return
+    }
+    if (status === initial.status && motivoEncerramento === (initial.motivoEncerramento || "")) {
+      setNota("O status já está assim.")
+      return
+    }
+    if (status === "PAUSADO" || status === "ENCERRADO") {
+      const aviso = status === "PAUSADO"
+        ? "Pausar esta campanha neste registro? Isso não pausa a campanha no Google Ads."
+        : "Encerrar esta campanha neste registro? Isso não encerra a campanha no Google Ads."
+      if (!window.confirm(aviso)) return
+    }
+    setSavingStatus(true)
+    try {
+      const res = await fetch(apiUrl(`/api/afiliados/campanhas/${initial.id}`), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status,
+          motivoEncerramento: status === "ENCERRADO" ? motivoEncerramento : null,
+        }),
+      })
+      const b = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(typeof b.error === "string" ? b.error : "Não foi possível alterar o status.")
+      setNota("Status atualizado.")
+      router.refresh()
+    } catch (err: unknown) {
+      setErroOnde("status")
+      setError(err instanceof Error ? err.message : "Não foi possível alterar o status.")
+    } finally {
+      setSavingStatus(false)
+    }
+  }
+
   async function save(e: React.FormEvent) {
     e.preventDefault()
     setSaving(true)
     setError(null)
+    setErroOnde(null)
+    setNota(null)
     try {
       const res = await fetch(apiUrl(`/api/afiliados/campanhas/${initial.id}`), {
         method: "PATCH",
@@ -202,7 +263,6 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
           geo: geo || null,
           estrategia: estrategia || null,
           papelConta,
-          status,
           budgetDiarioDefinido: budgetDiario === "" ? null : Number(budgetDiario),
           budgetTesteAlocado: budgetTeste === "" ? null : Number(budgetTeste),
           contaTrafegoId: contaTrafegoId || null,
@@ -214,14 +274,15 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
           linkBridge: linkBridge || null,
           tipoBridge: tipoBridge || null,
           bridgeObservacoes: bridgeObservacoes || null,
-          motivoEncerramento: status === "ENCERRADO" ? (motivoEncerramento || null) : null,
         }),
       })
       const b = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(typeof b.error === "string" ? b.error : "Falha ao salvar")
+      if (!res.ok) throw new Error(typeof b.error === "string" ? b.error : "Não foi possível salvar o cadastro.")
+      setNota("Cadastro salvo.")
       router.refresh()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Falha")
+      setErroOnde("cadastro")
+      setError(err instanceof Error ? err.message : "Não foi possível salvar o cadastro.")
     } finally {
       setSaving(false)
     }
@@ -251,8 +312,12 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
   async function saveGasto(e: React.FormEvent) {
     e.preventDefault()
     if (gasto === "") return
+    const aviso = `Gravar gasto acumulado de ${money(Number(gasto), moeda || "USD")} até ${dataBr(gastoData)}? Isso não escreve no Google Ads e substitui o valor já gravado nesse dia.`
+    if (!window.confirm(aviso)) return
     setSavingGasto(true)
     setError(null)
+    setErroOnde(null)
+    setNota(null)
     try {
       const res = await fetch(apiUrl(`/api/afiliados/campanhas/${initial.id}/snapshots`), {
         method: "POST",
@@ -260,7 +325,7 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
         body: JSON.stringify({ gasto: Number(gasto), dataSnapshot: gastoData }),
       })
       const b = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(typeof b.error === "string" ? b.error : "Falha ao gravar gasto")
+      if (!res.ok) throw new Error(typeof b.error === "string" ? b.error : "Não foi possível gravar o gasto.")
       setSnapshots((prev) => {
         const existing = prev.find((s) => s.dataSnapshot === gastoData)
         const next = prev.filter((s) => s.dataSnapshot !== gastoData)
@@ -278,11 +343,15 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
       setGasto("")
       router.refresh()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Falha")
+      setErroOnde("gasto")
+      setError(err instanceof Error ? err.message : "Não foi possível gravar o gasto.")
     } finally {
       setSavingGasto(false)
     }
   }
+
+  const moedaAtual = moeda || "USD"
+  const proxima = initial.itensFila[0]
 
   return (
     <div>
@@ -291,115 +360,169 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
         title={initial.nomeCampanhaGoogleAds}
         description={`Campanha de ${initial.produto.nome}`}
         actions={
-          <Link href="/afiliados/produtos">
-            <Button variant="ghost">Catálogo</Button>
-          </Link>
+          <Link href="/afiliados/produtos" className="ce-btn ce-btn-ghost">Catálogo</Link>
         }
       />
       <AfiliadosMainNav />
 
+      <section className="ce-decisao" aria-labelledby="decisao-titulo">
+        <h2 id="decisao-titulo" className="ce-ficha-section">Decisão</h2>
+        <div className="ce-decisao-nums">
+          <div>
+            <span>Status</span>
+            <strong>{STATUS_OPERACIONAL_LABELS[initial.status] || initial.status}</strong>
+          </div>
+          <div>
+            <span>Gasto</span>
+            <strong>{money(initial.gastoTotalAcumulado, moedaAtual)}</strong>
+          </div>
+          <div>
+            <span>Receita</span>
+            <strong>{money(initial.receitaConfirmadaAcumulada, moedaAtual)}</strong>
+          </div>
+          <div>
+            <span>ROI</span>
+            <strong>{roiTexto(initial.roiReal)}</strong>
+          </div>
+          <div>
+            <span>CPA</span>
+            <strong>{money(initial.cpaReal, moedaAtual)}</strong>
+          </div>
+        </div>
+        <p className="ce-decisao-acao">
+          {proxima ? (
+            <>
+              Próxima ação: {PRIORIDADE_FILA_LABELS[proxima.prioridade] || proxima.prioridade}. {proxima.resumo}{" "}
+              <Link href="/afiliados/fila" className="ce-link-accent">Abrir a fila</Link>
+            </>
+          ) : (
+            "Nada em aberto na fila."
+          )}
+        </p>
+        <form onSubmit={alterarStatus}>
+          <div className="ce-decisao-form">
+            <Field label="Novo status" htmlFor="campanha-status">
+              <Select id="campanha-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+                {Object.entries(STATUS_OPERACIONAL_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </Select>
+            </Field>
+            {status === "ENCERRADO" ? (
+              <Field label="Motivo do encerramento" htmlFor="campanha-motivo">
+                <Select id="campanha-motivo" value={motivoEncerramento} onChange={(e) => setMotivoEncerramento(e.target.value)} required>
+                  <option value="">Escolha o motivo</option>
+                  {Object.entries(MOTIVO_ENCERRAMENTO_LABELS).map(([k, v]) => (
+                    <option key={k} value={k}>{v}</option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null}
+            <Button type="submit" variant="ghost" disabled={savingStatus}>
+              {savingStatus ? "Salvando…" : "Alterar status"}
+            </Button>
+          </div>
+          <p className="ce-field-hint">
+            Pausa e encerramento valem neste registro. Não mudam a campanha no Google Ads.
+          </p>
+          {erroOnde === "status" && error && <FormError>{error}</FormError>}
+          {(nota === "Status atualizado." || nota === "O status já está assim.") && (
+            <p className="ce-field-hint">{nota}</p>
+          )}
+        </form>
+      </section>
+
       <p style={{ fontSize: 13, marginBottom: 16 }}>
         Produto:{" "}
-        <Link href="/afiliados/produtos" style={{ color: "var(--primary)" }}>
+        <Link href={`/afiliados/produtos/${initial.produto.id}`} className="ce-link-accent">
           {initial.produto.nome}
         </Link>
       </p>
 
       <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
-        <form onSubmit={save}>
-          <p style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase" }}>Operação</p>
-          <Field label="Nome no Google Ads">
-            <Input value={nome} onChange={(e) => setNome(e.target.value)} required />
-          </Field>
-          <Field label="Geo">
-            <Input value={geo} onChange={(e) => setGeo(e.target.value)} />
-          </Field>
-          <Field label="Estratégia">
-            <Select value={estrategia} onChange={(e) => setEstrategia(e.target.value)}>
-              <option value="">—</option>
-              {Object.entries(ESTRATEGIA_CAMPANHA_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Papel da conta">
-            <Select value={papelConta} onChange={(e) => setPapel(e.target.value)}>
-              {Object.entries(PAPEL_CONTA_ADS_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Status operacional">
-            <Select value={status} onChange={(e) => setStatus(e.target.value)}>
-              {Object.entries(STATUS_OPERACIONAL_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
-              ))}
-            </Select>
-          </Field>
-          <p style={{ fontSize: 12, color: "var(--muted-foreground)", marginTop: -8, marginBottom: 12 }}>
-            Pausa neste registro é operacional no Creator Engine — não pausa a campanha no Google Ads.
-          </p>
-          <Field label="Conta de tráfego">
-            <Select value={contaTrafegoId} onChange={(e) => setContaId(e.target.value)}>
-              <option value="">—</option>
-              {contas.map((c) => (
-                <option key={c.id} value={c.id}>{c.nome}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Nome da conta Ads">
-            <Input value={nomeContaAds} onChange={(e) => setNomeContaAds(e.target.value)} />
-          </Field>
-          <Field label="Budget diário">
-            <Input type="number" step="0.01" min="0" value={budgetDiario} onChange={(e) => setBudgetDiario(e.target.value)} />
-          </Field>
-          <Field label="Budget teste alocado">
-            <Input type="number" step="0.01" min="0" value={budgetTeste} onChange={(e) => setBudgetTeste(e.target.value)} />
-          </Field>
-          <Field label="Início">
-            <Input type="date" value={dataInicio} onChange={(e) => setDataInicio(e.target.value)} />
-          </Field>
-          <Field label="Fim">
-            <Input type="date" value={dataFim} onChange={(e) => setDataFim(e.target.value)} />
-          </Field>
-          <Field label="Link painel Google Ads">
-            <Input value={linkPainel} onChange={(e) => setLinkPainel(e.target.value)} />
-          </Field>
-          <Field label="Moeda">
-            <Input value={moeda} onChange={(e) => setMoeda(e.target.value)} />
-          </Field>
-
-          <p style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase", marginTop: 16 }}>
-            LP bridge
-          </p>
-          <Field label="Link da bridge">
-            <Input value={linkBridge} onChange={(e) => setLinkBridge(e.target.value)} />
-          </Field>
-          <Field label="Tipo de bridge">
-            <Select value={tipoBridge} onChange={(e) => setTipoBridge(e.target.value)}>
-              <option value="">—</option>
-              {Object.entries(TIPO_BRIDGE_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Observações da bridge">
-            <Input value={bridgeObservacoes} onChange={(e) => setBridgeObservacoes(e.target.value)} />
-          </Field>
-
-          {status === "ENCERRADO" && (
-            <Field label="Motivo do encerramento">
-              <Select value={motivoEncerramento} onChange={(e) => setMotivoEncerramento(e.target.value)}>
-                <option value="">—</option>
-                {Object.entries(MOTIVO_ENCERRAMENTO_LABELS).map(([k, v]) => (
+        <form id="campanha-cadastro" onSubmit={save}>
+          <h2 className="ce-ficha-section">Operação</h2>
+          <div className="ce-ficha-grid" data-cols="2">
+            <Field label="Nome no Google Ads" htmlFor="campanha-nome">
+              <Input id="campanha-nome" value={nome} onChange={(e) => setNome(e.target.value)} required />
+            </Field>
+            <Field label="Geo" htmlFor="campanha-geo">
+              <Input id="campanha-geo" value={geo} onChange={(e) => setGeo(e.target.value)} />
+            </Field>
+            <Field label="Estratégia" htmlFor="campanha-estrategia">
+              <Select id="campanha-estrategia" value={estrategia} onChange={(e) => setEstrategia(e.target.value)}>
+                <option value="">Não definida</option>
+                {Object.entries(ESTRATEGIA_CAMPANHA_LABELS).map(([k, v]) => (
                   <option key={k} value={k}>{v}</option>
                 ))}
               </Select>
             </Field>
+            <Field label="Papel da conta" htmlFor="campanha-papel">
+              <Select id="campanha-papel" value={papelConta} onChange={(e) => setPapel(e.target.value)}>
+                {Object.entries(PAPEL_CONTA_ADS_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Conta de tráfego" htmlFor="campanha-conta">
+              <Select id="campanha-conta" value={contaTrafegoId} onChange={(e) => setContaId(e.target.value)}>
+                <option value="">Não definida</option>
+                {contas.map((c) => (
+                  <option key={c.id} value={c.id}>{c.nome}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Nome da conta de anúncios" htmlFor="campanha-conta-ads">
+              <Input id="campanha-conta-ads" value={nomeContaAds} onChange={(e) => setNomeContaAds(e.target.value)} />
+            </Field>
+            <Field label="Budget diário" htmlFor="campanha-budget">
+              <Input id="campanha-budget" type="number" step="0.01" min="0" value={budgetDiario} onChange={(e) => setBudgetDiario(e.target.value)} />
+            </Field>
+            <Field label="Budget de teste" htmlFor="campanha-budget-teste">
+              <Input id="campanha-budget-teste" type="number" step="0.01" min="0" value={budgetTeste} onChange={(e) => setBudgetTeste(e.target.value)} />
+            </Field>
+            <Field label="Início" htmlFor="campanha-inicio">
+              <Input id="campanha-inicio" type="date" lang="pt-BR" value={dataInicio} onChange={(e) => setDataInicio(e.target.value)} />
+            </Field>
+            <Field label="Fim" htmlFor="campanha-fim">
+              <Input id="campanha-fim" type="date" lang="pt-BR" value={dataFim} onChange={(e) => setDataFim(e.target.value)} />
+            </Field>
+            <Field label="Moeda" htmlFor="campanha-moeda">
+              <Input id="campanha-moeda" value={moeda} onChange={(e) => setMoeda(e.target.value)} />
+            </Field>
+            <Field label="Link do painel do Google Ads" htmlFor="campanha-painel">
+              <Input id="campanha-painel" value={linkPainel} onChange={(e) => setLinkPainel(e.target.value)} />
+            </Field>
+          </div>
+          {linkPainel.startsWith("http") && (
+            <p style={{ marginTop: -8 }}>
+              <a href={linkPainel} className="ce-link-accent" target="_blank" rel="noreferrer">Abrir o painel</a>
+            </p>
           )}
 
+          <h2 className="ce-ficha-section">Página de ponte</h2>
+          <div className="ce-ficha-grid" data-cols="2">
+            <Field label="Link da página de ponte" htmlFor="campanha-bridge">
+              <Input id="campanha-bridge" value={linkBridge} onChange={(e) => setLinkBridge(e.target.value)} />
+            </Field>
+            <Field label="Tipo da página de ponte" htmlFor="campanha-tipo-bridge">
+              <Select id="campanha-tipo-bridge" value={tipoBridge} onChange={(e) => setTipoBridge(e.target.value)}>
+                <option value="">Não definido</option>
+                {Object.entries(TIPO_BRIDGE_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <Field label="Observações da página de ponte" htmlFor="campanha-bridge-obs">
+            <Input id="campanha-bridge-obs" value={bridgeObservacoes} onChange={(e) => setBridgeObservacoes(e.target.value)} />
+          </Field>
+
+          {erroOnde === "cadastro" && error && <FormError>{error}</FormError>}
+          {nota === "Cadastro salvo." && <p className="ce-field-hint">Cadastro salvo.</p>}
           <FormActions>
-            <Button type="submit" disabled={saving}>{saving ? "…" : "Salvar campanha"}</Button>
+            <span />
+            <Button type="submit" disabled={saving}>{saving ? "Salvando…" : "Salvar cadastro"}</Button>
           </FormActions>
         </form>
       </Surface>
@@ -423,27 +546,21 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
       />
 
       <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
-        <p style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase", marginBottom: 12 }}>
-          Rollups — venda confirmada vs. referência do Ads
-        </p>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+        <h2 className="ce-ficha-section">Resultados</h2>
+        <div className="ce-ficha-grid" data-cols="2">
           <div>
-            <p style={{ fontSize: 12, color: "var(--muted-foreground)", marginBottom: 4 }}>
-              📊 Por venda confirmada (decisão)
-            </p>
-            <p style={{ fontSize: 13 }}>Gasto: {money(initial.gastoTotalAcumulado, moeda || "USD")}</p>
-            <p style={{ fontSize: 13 }}>Receita confirmada: {money(initial.receitaConfirmadaAcumulada, moeda || "USD")}</p>
-            <p style={{ fontSize: 13 }}>ROI: {initial.roiReal != null ? `${(initial.roiReal * 100).toFixed(1)}%` : "—"}</p>
-            <p style={{ fontSize: 13 }}>CPA: {money(initial.cpaReal, moeda || "USD")}</p>
+            <h3 style={{ fontSize: 14, fontWeight: 600, margin: "0 0 8px" }}>Por venda confirmada</h3>
+            <p style={{ fontSize: 13 }}>Gasto: {money(initial.gastoTotalAcumulado, moedaAtual)}</p>
+            <p style={{ fontSize: 13 }}>Receita confirmada: {money(initial.receitaConfirmadaAcumulada, moedaAtual)}</p>
+            <p style={{ fontSize: 13 }}>ROI: {roiTexto(initial.roiReal)}</p>
+            <p style={{ fontSize: 13 }}>CPA: {money(initial.cpaReal, moedaAtual)}</p>
           </div>
           <div>
-            <p style={{ fontSize: 12, color: "var(--muted-foreground)", marginBottom: 4 }}>
-              🔎 Referência do Ads (auditoria)
-            </p>
-            <p style={{ fontSize: 13 }}>Receita reportada: {money(snapshots[0]?.receitaConfirmada ?? null, moeda || "USD")}</p>
-            <p style={{ fontSize: 13 }}>ROI reportado: {snapshots[0]?.roiReal != null ? `${(snapshots[0].roiReal * 100).toFixed(1)}%` : "—"}</p>
-            <p style={{ fontSize: 13 }}>CPA reportado: {money(snapshots[0]?.cpaReal ?? null, moeda || "USD")}</p>
-            <p style={{ fontSize: 13 }}>Checkouts (acumulado): {snapshots[0]?.checkoutsCount ?? "—"}</p>
+            <h3 style={{ fontSize: 14, fontWeight: 600, margin: "0 0 8px" }}>Referência do Google Ads</h3>
+            <p style={{ fontSize: 13 }}>Receita reportada: {money(snapshots[0]?.receitaConfirmada ?? null, moedaAtual)}</p>
+            <p style={{ fontSize: 13 }}>ROI reportado: {roiTexto(snapshots[0]?.roiReal ?? null)}</p>
+            <p style={{ fontSize: 13 }}>CPA reportado: {money(snapshots[0]?.cpaReal ?? null, moedaAtual)}</p>
+            <p style={{ fontSize: 13 }}>Checkouts acumulados: {snapshots[0]?.checkoutsCount ?? "sem dado"}</p>
           </div>
         </div>
         {initial.ritmoEntrega && (
@@ -455,30 +572,29 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
 
       <CampanhaIndicesPanel campanhaId={initial.id} />
 
-      {initial.itensFila.length > 0 && (
-        <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
-          <p style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase", marginBottom: 8 }}>
-            Fila de decisão — itens abertos
-          </p>
-          {initial.itensFila.map((item) => (
+      <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
+        <h2 className="ce-ficha-section">Fila de decisão</h2>
+        {initial.itensFila.length === 0 ? (
+          <p style={{ fontSize: 13, color: "var(--muted-foreground)" }}>Nenhum item em aberto.</p>
+        ) : (
+          initial.itensFila.map((item) => (
             <div key={item.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--border)", fontSize: 13 }}>
               <span style={{ fontWeight: 600 }}>{PRIORIDADE_FILA_LABELS[item.prioridade] || item.prioridade}</span>
-              {" · "}{item.regra} — {item.resumo}
+              {". "}{item.resumo}
             </div>
-          ))}
-          <Link href="/afiliados/fila" className="ce-link-accent" style={{ fontSize: 12 }}>
-            Ver na fila de decisão →
-          </Link>
-        </Surface>
-      )}
+          ))
+        )}
+        <Link href="/afiliados/fila" className="ce-link-accent" style={{ fontSize: 13, display: "inline-flex", minHeight: 44, alignItems: "center" }}>
+          Ver na fila de decisão
+        </Link>
+      </Surface>
 
       <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
-        <p style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase", marginBottom: 8 }}>
-          Ajustes aplicados
-        </p>
+        <h2 className="ce-ficha-section">Ajustes</h2>
         {initial.ajustes.length === 0 ? (
           <p style={{ fontSize: 13, color: "var(--muted-foreground)", marginBottom: 12 }}>Nenhum ajuste registrado.</p>
         ) : (
+          <div className="ce-indice-scroll">
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, marginBottom: 16 }}>
             <thead>
               <tr style={{ color: "var(--muted-foreground)", textAlign: "left" }}>
@@ -495,12 +611,13 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
                   <td style={{ padding: 4 }}>{formatDate(new Date(a.data))}</td>
                   <td style={{ padding: 4 }}>{ORIGEM_AJUSTE_LABELS[a.origem] || a.origem}</td>
                   <td style={{ padding: 4 }}>{TIPO_AJUSTE_LABELS[a.tipo] || a.tipo}</td>
-                  <td style={{ padding: 4 }}>{a.valorAnterior ?? "—"} → {a.valorNovo ?? "—"}</td>
-                  <td style={{ padding: 4, color: "var(--muted-foreground)" }}>{a.motivo || "—"}</td>
+                  <td style={{ padding: 4 }}>{a.valorAnterior ?? "sem dado"} para {a.valorNovo ?? "sem dado"}</td>
+                  <td style={{ padding: 4, color: "var(--muted-foreground)" }}>{a.motivo || "sem dado"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
         )}
 
         <form onSubmit={saveAjuste} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
@@ -518,20 +635,21 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
             <Input type="number" step="0.01" value={ajusteNovo} onChange={(e) => setAjusteNovo(e.target.value)} />
           </Field>
           <Field label="Data">
-            <Input type="date" value={ajusteData} onChange={(e) => setAjusteData(e.target.value)} required />
+            <Input type="date" lang="pt-BR" value={ajusteData} onChange={(e) => setAjusteData(e.target.value)} required />
           </Field>
           <Field label="Motivo">
             <Input value={ajusteMotivo} onChange={(e) => setAjusteMotivo(e.target.value)} />
           </Field>
-          <Button type="submit" disabled={savingAjuste}>{savingAjuste ? "…" : "Registrar ajuste manual"}</Button>
+          <Button type="submit" disabled={savingAjuste}>{savingAjuste ? "Salvando…" : "Registrar ajuste"}</Button>
         </form>
+        {erroOnde === "ajuste" && error && <FormError>{error}</FormError>}
       </Surface>
 
       {initial.segmentosMes.length > 0 && (
         <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
-          <p style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase", marginBottom: 8 }}>
-            Segmentos (geo × dispositivo) — mês corrente
-          </p>
+          <h2 className="ce-ficha-section">Segmentos do mês</h2>
+          <p style={{ fontSize: 13, color: "var(--muted-foreground)", marginTop: 0 }}>Geo e dispositivo.</p>
+          <div className="ce-indice-scroll">
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
             <thead>
               <tr style={{ color: "var(--muted-foreground)", textAlign: "left" }}>
@@ -554,38 +672,44 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
               ))}
             </tbody>
           </table>
+          </div>
         </Surface>
       )}
 
-      {initial.statusLogs.length > 0 && (
-        <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
-          <p style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase", marginBottom: 8 }}>
-            Histórico de status
-          </p>
-          {initial.statusLogs.map((log) => (
+      <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
+        <h2 className="ce-ficha-section">Histórico de status</h2>
+        {initial.statusLogs.length === 0 ? (
+          <p style={{ fontSize: 13, color: "var(--muted-foreground)" }}>Nenhuma mudança de status registrada.</p>
+        ) : (
+          initial.statusLogs.map((log) => (
             <div key={log.id} style={{ padding: "6px 0", borderBottom: "1px solid var(--border)", fontSize: 13 }}>
-              {formatDate(new Date(log.data))} — {log.statusAnterior ? `${STATUS_OPERACIONAL_LABELS[log.statusAnterior] || log.statusAnterior} → ` : ""}
+              {formatDate(new Date(log.data))}. {log.statusAnterior ? `${STATUS_OPERACIONAL_LABELS[log.statusAnterior] || log.statusAnterior} para ` : ""}
               {STATUS_OPERACIONAL_LABELS[log.statusNovo] || log.statusNovo}
-              {log.motivo && <span style={{ color: "var(--muted-foreground)" }}> ({log.motivo})</span>}
+              {log.motivo && (
+                <span style={{ color: "var(--muted-foreground)" }}>
+                  {" "}({MOTIVO_ENCERRAMENTO_LABELS[log.motivo] || log.motivo})
+                </span>
+              )}
             </div>
-          ))}
-        </Surface>
-      )}
+          ))
+        )}
+      </Surface>
 
       <Surface style={{ padding: "var(--space-md)" }}>
-        <p style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase" }}>Gasto</p>
-        <p style={{ fontSize: 12, color: "var(--muted-foreground)", marginBottom: 8 }}>
-          Gasto acumulado até a data (total da campanha, não o valor do dia).
+        <h2 className="ce-ficha-section">Gasto</h2>
+        <p style={{ fontSize: 13, color: "var(--muted-foreground)", marginBottom: 8 }}>
+          Gasto acumulado até a data, o total da campanha. Não escreve no Google Ads.
         </p>
         <form onSubmit={saveGasto} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 16 }}>
-          <Field label="Gasto acumulado até">
-            <Input type="date" value={gastoData} onChange={(e) => setGastoData(e.target.value)} required />
+          <Field label="Gasto acumulado até" htmlFor="campanha-gasto-data">
+            <Input id="campanha-gasto-data" type="date" lang="pt-BR" value={gastoData} onChange={(e) => setGastoData(e.target.value)} required />
           </Field>
-          <Field label="Valor">
-            <Input type="number" step="0.01" min="0" value={gasto} onChange={(e) => setGasto(e.target.value)} required />
+          <Field label="Valor" htmlFor="campanha-gasto-valor">
+            <Input id="campanha-gasto-valor" type="number" step="0.01" min="0" value={gasto} onChange={(e) => setGasto(e.target.value)} required />
           </Field>
-          <Button type="submit" disabled={savingGasto}>{savingGasto ? "…" : "Gravar gasto"}</Button>
+          <Button type="submit" variant="ghost" disabled={savingGasto}>{savingGasto ? "Salvando…" : "Gravar gasto"}</Button>
         </form>
+        {erroOnde === "gasto" && error && <FormError>{error}</FormError>}
 
         {snapshots.length === 0 ? (
           <p style={{ fontSize: 13, color: "var(--muted-foreground)" }}>Nenhum gasto gravado.</p>
@@ -600,7 +724,7 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
             <tbody>
               {snapshots.map((s) => (
                 <tr key={s.id}>
-                  <td style={{ padding: 4 }}>{s.dataSnapshot}</td>
+                  <td style={{ padding: 4 }}>{dataBr(s.dataSnapshot)}</td>
                   <td style={{ padding: 4 }}>{money(s.gasto, moeda || "USD")}</td>
                 </tr>
               ))}
@@ -609,7 +733,6 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
         )}
       </Surface>
 
-      {error && <FormError>{error}</FormError>}
     </div>
   )
 }

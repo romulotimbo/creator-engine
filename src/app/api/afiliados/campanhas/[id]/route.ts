@@ -95,7 +95,12 @@ export async function PATCH(req: Request, { params }: Params) {
 
     if (body.status !== undefined && body.status !== existing.status) {
       await db.campanhaStatusLog.create({
-        data: { campanhaId: id, statusAnterior: existing.status, statusNovo: body.status },
+        data: {
+          campanhaId: id,
+          statusAnterior: existing.status,
+          statusNovo: body.status,
+          motivo: body.motivoEncerramento ?? null,
+        },
       })
     }
 

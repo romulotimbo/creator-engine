@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Button, FormActions, FormError, Modal, ModalHeader, Textarea } from "@/components/ui/primitives"
+import { useLayoutEffect, useState } from "react"
+import { Button, FormActions, FormError, Modal, ModalCancel, ModalHeader, Textarea } from "@/components/ui/primitives"
 
 const PREVIEW_LEN = 140
 
@@ -67,7 +67,7 @@ export function ObservacoesEditorModal({
 }) {
   const [draft, setDraft] = useState(value ?? "")
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (open) setDraft(value ?? "")
   }, [open, value])
 
@@ -76,8 +76,10 @@ export function ObservacoesEditorModal({
     await onSave(draft.trim() === "" ? null : draft)
   }
 
+  const dirty = draft !== (value ?? "")
+
   return (
-    <Modal open={open} onClose={onClose} maxWidth={maxWidth}>
+    <Modal open={open} onClose={onClose} maxWidth={maxWidth} dismissOnScrim={false} isDirty={dirty} busy={!!saving}>
       <form onSubmit={handleSubmit}>
         <ModalHeader title={title} onClose={onClose} />
         {hint && (
@@ -94,10 +96,8 @@ export function ObservacoesEditorModal({
         />
         {error && <FormError>{error}</FormError>}
         <FormActions>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
-            Cancelar
-          </Button>
-          <Button type="submit" disabled={saving}>{saving ? "…" : submitLabel}</Button>
+          <ModalCancel disabled={saving}>Cancelar</ModalCancel>
+          <Button type="submit" disabled={saving}>{saving ? "Salvando…" : submitLabel}</Button>
         </FormActions>
       </form>
     </Modal>

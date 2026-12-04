@@ -29,6 +29,7 @@ function resolveSector(pathname: string): string {
     const sectionLabel = section.toUpperCase().replace(/-/g, " ")
     return `PF · @${slug} / ${sectionLabel}`
   }
+  if (pathname === "/afiliados" || pathname.startsWith("/afiliados/")) return "CE · AFILIADOS"
   return "CE · SISTEMA"
 }
 

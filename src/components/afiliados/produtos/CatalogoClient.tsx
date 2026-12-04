@@ -1,9 +1,8 @@
 "use client"
 
-import { Fragment, useState } from "react"
+import { Fragment, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { slugify } from "@/lib/utils"
 import { apiUrl } from "@/lib/api-url"
 import {
   PLATAFORMA_AFILIADO_LABELS,
@@ -15,10 +14,9 @@ import {
 } from "@/lib/afiliados"
 import { computeViabilidadeProduto } from "@/lib/afiliados/produto"
 import {
-  PageHeader, Button, Input, Textarea, Select, Field, Modal, ModalHeader,
-  FormError, FormActions, Surface, EmptyState, Badge,
+  PageHeader, Button, Input, Select, Field, FormError, Surface, EmptyState, Badge,
 } from "@/components/ui/primitives"
-import { ObservacoesEditorModal, ObservacoesEntry } from "@/components/afiliados/observacoes-editor-modal"
+import { AfiliadosMainNav } from "@/components/afiliados/afiliados-main-nav"
 
 type CampanhaResumo = {
   id: string
@@ -71,420 +69,349 @@ export type CatalogoProduto = {
   _count?: { contas: number; vendas: number; campanhas: number }
 }
 
+type SortKey = "nome" | "roi" | "budget"
+
+const COLUMNS = ["Nome", "Rede", "Preço", "Comissão", "CPA alvo", "CPA real", "Status", "ROI", "Campanhas", "Ações"] as const
+
+function qty(n: number, singular: string, plural: string) {
+  return `${n} ${n === 1 ? singular : plural}`
+}
+
 function money(v: number | null, moeda = "USD") {
-  if (v == null) return "—"
+  if (v == null) return "sem dado"
   try {
-    return v.toLocaleString("en-US", { style: "currency", currency: moeda, minimumFractionDigits: 2 })
+    return v.toLocaleString("pt-BR", { style: "currency", currency: moeda, minimumFractionDigits: 2 })
   } catch {
-    return `${v.toFixed(2)}`
+    return v.toFixed(2)
   }
+}
+
+function roiText(v: number | null) {
+  if (v == null) return "sem dado"
+  return `${(v * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
+}
+
+function comissaoText(p: CatalogoProduto) {
+  const parts: string[] = []
+  if (p.comissaoPercent != null) {
+    parts.push(`${p.comissaoPercent.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`)
+  }
+  if (p.comissaoValor != null) parts.push(money(p.comissaoValor, p.moeda || "USD"))
+  return parts.length ? parts.join(" · ") : "sem dado"
+}
+
+function dateText(iso: string | null) {
+  if (!iso) return "sem dado"
+  return new Date(iso).toLocaleDateString("pt-BR")
+}
+
+function textOrMissing(v: string | null | undefined) {
+  return v?.trim() ? v : "sem dado"
+}
+
+function cmpDescNullLast(a: number | null, b: number | null) {
+  if (a == null && b == null) return 0
+  if (a == null) return 1
+  if (b == null) return -1
+  return b - a
+}
+
+function deleteFailure(status: number, body: { error?: unknown }) {
+  if (status === 401) return "Sua sessão expirou. Entre de novo para excluir o produto."
+  if (status === 404) return "Esse produto já não está no catálogo. Atualize a página."
+  if (typeof body.error === "string" && body.error !== "Unauthorized" && body.error !== "Not found") return body.error
+  return "Não foi possível excluir o produto. Tente de novo."
+}
+
+function campanhaCount(p: CatalogoProduto) {
+  return p.campanhas?.length ?? p._count?.campanhas ?? 0
 }
 
 export default function CatalogoProdutosClient({ produtos: initial }: { produtos: CatalogoProduto[] }) {
   const router = useRouter()
-  const [open, setOpen] = useState(false)
-  const [editId, setEditId] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
-  const [nome, setNome] = useState("")
-  const [slug, setSlug] = useState("")
-  const [slugTouched, setSlugTouched] = useState(false)
-  const [plataformaAfil, setPlat] = useState("BRAIP")
-  const [preco, setPreco] = useState("")
-  const [comissaoPercent, setComissao] = useState("")
-  const [comissaoValor, setComissaoValor] = useState("")
-  const [linkCheckout, setCheckout] = useState("")
-  const [linkLanding, setLanding] = useState("")
-  const [status, setStatus] = useState("ATIVO")
-  const [statusOperacional, setStatusOp] = useState("")
-  const [observacoes, setObs] = useState("")
-  const [conversionPoint, setConversionPoint] = useState("")
-  const [tipoProduto, setTipoProduto] = useState("")
-  const [budget, setBudget] = useState("")
-  const [criterioPausa, setCriterioPausa] = useState("")
-  const [criterioEscala, setCriterioEscala] = useState("")
-  const [domainUsed, setDomainUsed] = useState("")
-  const [moeda, setMoeda] = useState("USD")
-  const [campanhaNome, setCampanhaNome] = useState("")
-  const [campanhaGeo, setCampanhaGeo] = useState("")
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [obsOpen, setObsOpen] = useState(false)
-  const [obsSaving, setObsSaving] = useState(false)
-  const [obsError, setObsError] = useState<string | null>(null)
+  const [query, setQuery] = useState("")
+  const [statusFilter, setStatusFilter] = useState("")
+  const [platFilter, setPlatFilter] = useState("")
+  const [sortKey, setSortKey] = useState<SortKey>("nome")
+  const [removingId, setRemovingId] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
-  const editing = initial.find((p) => p.id === editId)
+  const filtersOn = query.trim() !== "" || statusFilter !== "" || platFilter !== "" || sortKey !== "nome"
 
-  function openNew() {
-    setEditId(null)
-    setNome(""); setSlug(""); setSlugTouched(false); setPlat("BRAIP")
-    setPreco(""); setComissao(""); setComissaoValor(""); setCheckout(""); setLanding("")
-    setStatus("ATIVO"); setStatusOp(""); setObs("")
-    setConversionPoint(""); setTipoProduto(""); setBudget("")
-    setCriterioPausa(""); setCriterioEscala(""); setDomainUsed(""); setMoeda("USD")
-    setCampanhaNome(""); setCampanhaGeo(""); setError(null)
-    setOpen(true)
-  }
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const rows = initial.filter((p) => {
+      if (statusFilter && p.status !== statusFilter) return false
+      if (platFilter && p.plataformaAfil !== platFilter) return false
+      if (!q) return true
+      return p.nome.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q)
+    })
+    return [...rows].sort((a, b) => {
+      if (sortKey === "roi") return cmpDescNullLast(a.roiReal, b.roiReal) || a.nome.localeCompare(b.nome, "pt-BR")
+      if (sortKey === "budget") return cmpDescNullLast(a.percentualBudgetConsumido, b.percentualBudgetConsumido) || a.nome.localeCompare(b.nome, "pt-BR")
+      return a.nome.localeCompare(b.nome, "pt-BR")
+    })
+  }, [initial, query, statusFilter, platFilter, sortKey])
 
-  function openEdit(p: CatalogoProduto) {
-    setEditId(p.id)
-    setNome(p.nome); setSlug(p.slug); setSlugTouched(true); setPlat(p.plataformaAfil)
-    setPreco(p.preco != null ? String(p.preco) : "")
-    setComissao(p.comissaoPercent != null ? String(p.comissaoPercent) : "")
-    setComissaoValor(p.comissaoValor != null ? String(p.comissaoValor) : "")
-    setCheckout(p.linkCheckout || ""); setLanding(p.linkLanding || "")
-    setStatus(p.status); setStatusOp(p.statusOperacional || ""); setObs(p.observacoes || "")
-    setConversionPoint(p.conversionPoint || ""); setTipoProduto(p.tipoProduto || "")
-    setBudget(p.budgetTesteAlocado != null ? String(p.budgetTesteAlocado) : "")
-    setCriterioPausa(p.criterioPausa || ""); setCriterioEscala(p.criterioEscala || "")
-    setDomainUsed(p.domainUsed || ""); setMoeda(p.moeda || "USD")
-    setCampanhaNome(""); setCampanhaGeo(""); setError(null)
-    setOpen(true)
-  }
+  const criteria = [
+    query.trim() ? `busca “${query.trim()}”` : "",
+    statusFilter ? `status ${STATUS_PRODUTO_LABELS[statusFilter] || statusFilter}` : "",
+    platFilter ? `rede ${PLATAFORMA_AFILIADO_LABELS[platFilter] || platFilter}` : "",
+    sortKey === "roi" ? "ordenados por ROI" : "",
+    sortKey === "budget" ? "ordenados por budget consumido" : "",
+  ].filter(Boolean).join(", ")
 
-  async function save(e: React.FormEvent) {
-    e.preventDefault()
-    setSaving(true)
-    setError(null)
-    try {
-      const payload = {
-        nome, slug, plataformaAfil,
-        preco: preco === "" ? null : Number(preco),
-        comissaoPercent: comissaoPercent === "" ? null : Number(comissaoPercent),
-        comissaoValor: comissaoValor === "" ? null : Number(comissaoValor),
-        linkCheckout: linkCheckout || null,
-        linkLanding: linkLanding || null,
-        status,
-        statusOperacional: statusOperacional || null,
-        observacoes: observacoes || null,
-        conversionPoint: conversionPoint || null,
-        tipoProduto: tipoProduto || null,
-        budgetTesteAlocado: budget === "" ? null : Number(budget),
-        criterioPausa: criterioPausa || null,
-        criterioEscala: criterioEscala || null,
-        domainUsed: domainUsed || null,
-        moeda: moeda || null,
-      }
-      const res = await fetch(
-        editId ? apiUrl(`/api/produtos-afiliados/${editId}`) : apiUrl("/api/produtos-afiliados"),
-        { method: editId ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) },
-      )
-      const b = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(typeof b.error === "string" ? b.error : "Falha")
-      setOpen(false)
-      router.refresh()
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Falha")
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  async function saveObservacoes(text: string | null) {
-    setObsSaving(true)
-    setObsError(null)
-    try {
-      if (editId) {
-        const res = await fetch(apiUrl(`/api/produtos-afiliados/${editId}`), {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ observacoes: text }),
-        })
-        const b = await res.json().catch(() => ({}))
-        if (!res.ok) throw new Error(typeof b.error === "string" ? b.error : "Falha ao salvar observações")
-        router.refresh()
-      }
-      setObs(text || "")
-      setObsOpen(false)
-    } catch (err: unknown) {
-      setObsError(err instanceof Error ? err.message : "Falha")
-    } finally {
-      setObsSaving(false)
-    }
+  function clearFilters() {
+    setQuery("")
+    setStatusFilter("")
+    setPlatFilter("")
+    setSortKey("nome")
   }
 
   async function remove(p: CatalogoProduto) {
-    if (!confirm(`Excluir produto ${p.nome}?`)) return
-    const res = await fetch(apiUrl(`/api/produtos-afiliados/${p.id}`), { method: "DELETE" })
-    if (res.ok) router.refresh()
-  }
-
-  async function addCampanha() {
-    if (!editId || !campanhaNome.trim()) return
-    setSaving(true)
-    setError(null)
+    const n = campanhaCount(p)
+    const efeito = n === 0
+      ? "Não há campanha vinculada."
+      : n === 1
+        ? "A campanha vinculada também será apagada."
+        : `As ${n} campanhas vinculadas também serão apagadas.`
+    if (!confirm(`Excluir ${p.nome}? ${efeito}`)) return
+    setRemovingId(p.id)
+    setActionError(null)
     try {
-      const res = await fetch(apiUrl(`/api/afiliados/produtos/${editId}/campanhas`), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nomeCampanhaGoogleAds: campanhaNome.trim(), geo: campanhaGeo || null }),
-      })
+      const res = await fetch(apiUrl(`/api/produtos-afiliados/${p.id}`), { method: "DELETE" })
       const b = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(b.error || "Falha ao criar campanha")
-      if (typeof b.id !== "string") throw new Error("Campanha criada sem id")
-      setCampanhaNome(""); setCampanhaGeo("")
-      setOpen(false)
-      router.push(`/afiliados/campanhas/${b.id}`)
+      if (!res.ok) throw new Error(deleteFailure(res.status, b))
+      router.refresh()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Falha")
+      setActionError(err instanceof Error ? err.message : "Não foi possível excluir o produto. Tente de novo.")
     } finally {
-      setSaving(false)
+      setRemovingId(null)
     }
   }
+
+  const description = initial.length === 0
+    ? "Nenhum produto no catálogo"
+    : visible.length === initial.length
+      ? qty(initial.length, "produto", "produtos")
+      : `${visible.length} de ${qty(initial.length, "produto", "produtos")}`
 
   return (
     <div>
       <PageHeader
         kicker="Afiliados"
         title="Catálogo de produtos"
-        description={`${initial.length} produto(s) — visão operacional`}
-        actions={
-          <>
-            <Link href="/afiliados"><Button variant="ghost">Contas de tráfego</Button></Link>
-            <Link href="/afiliados/radar"><Button variant="ghost">Radar</Button></Link>
-            <Button onClick={openNew}>+ Produto</Button>
-          </>
-        }
+        description={description}
+        actions={<Link href="/afiliados/produtos/nova" className="ce-btn ce-btn-primary">+ Produto</Link>}
       />
+      <AfiliadosMainNav />
+
+      {actionError && <FormError>{actionError}</FormError>}
 
       {initial.length === 0 ? (
-        <EmptyState><p>Nenhum produto no catálogo.</p></EmptyState>
+        <EmptyState>
+          <p>Nenhum produto no catálogo.</p>
+          <Link href="/afiliados/produtos/nova" className="ce-btn ce-btn-primary" style={{ marginTop: 12 }}>Criar o primeiro produto</Link>
+        </EmptyState>
       ) : (
-        <Surface className="ce-data-table ce-animate-in">
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead>
-              <tr style={{ borderBottom: "1px solid var(--border)" }}>
-                {["Nome", "Conv.", "Comercial", "Viabilidade", "Budget", "Gasto", "ROI", "Contas", ""].map((h) => (
-                  <th key={h} style={{ padding: "8px 12px", textAlign: "left", color: "var(--muted-foreground)", fontSize: 12 }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {initial.map((p) => (
-                <Fragment key={p.id}>
-                  <tr style={{ borderBottom: "1px solid var(--border)", background: p.alertaOrcamentoEstourado ? "rgba(234,179,8,0.06)" : undefined }}>
-                    <td style={{ padding: "10px 12px" }}>
-                      <div>{p.nome}</div>
-                      <div style={{ fontSize: 11, color: "var(--muted-foreground)" }}>
-                        {p.ofertaDecisaoId ? (
-                          <Link href="/afiliados/radar" style={{ color: "var(--primary)" }}>Radar: {p.ofertaDecisao?.nome || "origem"}</Link>
-                        ) : p.slug}
-                      </div>
-                    </td>
-                    <td style={{ padding: "10px 12px", fontSize: 12 }}>{p.conversionPoint ? CONVERSION_POINT_LABELS[p.conversionPoint] : "—"}</td>
-                    <td style={{ padding: "10px 12px" }}><Badge variant="outline">{STATUS_PRODUTO_LABELS[p.status]}</Badge></td>
-                    <td style={{ padding: "10px 12px", fontSize: 11 }}>
-                      {(() => {
-                        const v = computeViabilidadeProduto(p.campanhas ?? [])
-                        const partes = Object.entries(v.porStatus).map(([status, n]) => `${n} ${STATUS_OPERACIONAL_LABELS[status] || status}`)
-                        if (!partes.length) return "—"
-                        return (
-                          <>
-                            <div>{partes.join(" · ")}</div>
-                            {(v.falhaExecucao > 0 || v.falhaMercado > 0) && (
-                              <div style={{ color: "var(--muted-foreground)" }}>
-                                {v.falhaExecucao > 0 && `${v.falhaExecucao} falha execução`}
-                                {v.falhaExecucao > 0 && v.falhaMercado > 0 && " · "}
-                                {v.falhaMercado > 0 && `${v.falhaMercado} falha mercado`}
-                              </div>
-                            )}
-                          </>
-                        )
-                      })()}
-                    </td>
-                    <td style={{ padding: "10px 12px" }}>{money(p.budgetTesteAlocado, p.moeda || "USD")}</td>
-                    <td style={{ padding: "10px 12px" }}>{money(p.gastoTotalAcumulado, p.moeda || "USD")}</td>
-                    <td style={{ padding: "10px 12px" }}>{p.roiReal != null ? `${(p.roiReal * 100).toFixed(1)}%` : "—"}</td>
-                    <td style={{ padding: "10px 12px" }}>
-                      <button type="button" onClick={() => setExpanded(expanded === p.id ? null : p.id)} style={{ background: "none", border: "none", color: "var(--primary)", cursor: "pointer", fontSize: 12 }}>
-                        {p.campanhas?.length ?? p._count?.campanhas ?? 0} campanha(s)
-                      </button>
-                      {(p.campanhas?.length ?? p._count?.campanhas ?? 0) > 0 && (
-                        <div>
-                          <Link href={`/afiliados/produtos/${p.id}/comparativo`} style={{ color: "var(--primary)", fontSize: 11 }}>
-                            Comparar campanhas
-                          </Link>
-                        </div>
-                      )}
-                    </td>
-                    <td style={{ padding: "10px 12px", textAlign: "right" }}>
-                      <Button variant="ghost" onClick={() => openEdit(p)}>Editar</Button>
-                      <Button variant="ghost" onClick={() => remove(p)}>Excluir</Button>
-                    </td>
-                  </tr>
-                  {expanded === p.id && (
-                    <tr key={`${p.id}-exp`}>
-                      <td colSpan={9} style={{ padding: "8px 16px 16px", background: "var(--surface-raised)", fontSize: 12 }}>
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 8 }}>
-                          <div>Tipo: {p.tipoProduto ? TIPO_PRODUTO_AFILIADO_LABELS[p.tipoProduto] : "—"}</div>
-                          <div>Score origem: {p.scoreOrigem != null ? p.scoreOrigem.toFixed(1) : "—"}</div>
-                          <div>LTV: {money(p.ltvEstimadoRebill, p.moeda || "USD")}</div>
-                          <div>CPA alvo: {money(p.cpaAlvoBreakeven, p.moeda || "USD")}</div>
-                          <div>CPA real: {money(p.cpaReal, p.moeda || "USD")}</div>
-                          <div>Receita: {money(p.receitaConfirmadaAcumulada, p.moeda || "USD")}</div>
-                          <div>Budget consumido: {p.percentualBudgetConsumido != null ? `${(p.percentualBudgetConsumido * 100).toFixed(0)}%` : "—"}</div>
-                          <div>Início teste: {p.dataInicioTeste ? new Date(p.dataInicioTeste).toLocaleDateString("pt-BR") : "—"}</div>
-                          <div>Dados atualizados: {p.dataUltimaAtualizacaoDados ? new Date(p.dataUltimaAtualizacaoDados).toLocaleDateString("pt-BR") : "—"}</div>
-                          <div>
-                            Domínio: {p.domainUsed || "—"}{" "}
-                            {p.domainReputation && p.domainReputation !== "ok" && (
-                              <Link href="/afiliados/radar"><Badge variant="warning">{p.domainReputation}</Badge></Link>
-                            )}
-                          </div>
-                          <div>Pausa: {p.criterioPausa || "—"}</div>
-                          <div>Escala: {p.criterioEscala || "—"}</div>
-                        </div>
-                        {(p.campanhas ?? []).length === 0 ? (
-                          <div style={{ color: "var(--muted-foreground)" }}>Nenhuma campanha. Abra Editar para criar uma campanha.</div>
-                        ) : (
-                          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                            <thead>
-                              <tr style={{ color: "var(--muted-foreground)", textAlign: "left" }}>
-                                <th style={{ padding: 4 }}>Campanha Ads</th>
-                                <th style={{ padding: 4 }}>Conta</th>
-                                <th style={{ padding: 4 }}>Geo</th>
-                                <th style={{ padding: 4 }}>Papel</th>
-                                <th style={{ padding: 4 }}>Status</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {(p.campanhas ?? []).map((c) => (
-                                <tr key={c.id}>
-                                  <td style={{ padding: 4 }}>
-                                    <Link href={`/afiliados/campanhas/${c.id}`} style={{ color: "var(--primary)" }}>
-                                      {c.nomeCampanhaGoogleAds}
-                                    </Link>
-                                  </td>
-                                  <td style={{ padding: 4 }}>{c.nomeContaAds || c.contaTrafego?.nome || "—"}</td>
-                                  <td style={{ padding: 4 }}>{c.geo || "—"}</td>
-                                  <td style={{ padding: 4 }}>{PAPEL_CONTA_ADS_LABELS[c.papelConta] || c.papelConta}</td>
-                                  <td style={{ padding: 4 }}>
-                                    {STATUS_OPERACIONAL_LABELS[c.status]}
-                                    {c.alertaOrcamentoEstourado && <Badge variant="warning" style={{ marginLeft: 6, fontSize: 9 }}>estouro</Badge>}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        )}
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        </Surface>
-      )}
-
-      {open && (
-        <Modal open={open} onClose={() => setOpen(false)} maxWidth="36rem">
-          <form onSubmit={save}>
-            <ModalHeader title={editId ? "Ficha operacional" : "Novo produto"} onClose={() => setOpen(false)} />
-            <p style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase" }}>Comercial</p>
-            <Field label="Nome">
-              <Input value={nome} onChange={(e) => { setNome(e.target.value); if (!slugTouched) setSlug(slugify(e.target.value)) }} required />
+        <>
+          <div className="ce-catalogo-toolbar">
+            <Field label="Busca" htmlFor="catalogo-busca">
+              <Input
+                id="catalogo-busca"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Nome ou slug"
+              />
             </Field>
-            <Field label="Slug"><Input value={slug} onChange={(e) => { setSlugTouched(true); setSlug(e.target.value) }} required /></Field>
-            <Field label="Plataforma afiliada">
-              <Select value={plataformaAfil} onChange={(e) => setPlat(e.target.value)}>
-                {Object.entries(PLATAFORMA_AFILIADO_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </Select>
-            </Field>
-            <Field label="Preço"><Input type="number" step="0.01" value={preco} onChange={(e) => setPreco(e.target.value)} /></Field>
-            <Field label="Comissão %"><Input type="number" step="0.01" value={comissaoPercent} onChange={(e) => setComissao(e.target.value)} /></Field>
-            <Field label="Comissão valor ($)"><Input type="number" step="0.01" value={comissaoValor} onChange={(e) => setComissaoValor(e.target.value)} /></Field>
-            <Field label="Status comercial">
-              <Select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <Field label="Status" htmlFor="catalogo-status">
+              <Select id="catalogo-status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                <option value="">Todos</option>
                 {Object.entries(STATUS_PRODUTO_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </Select>
             </Field>
-
-            <p style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase" }}>Herdado / operação</p>
-            {editing?.ofertaDecisaoId && (
-              <p style={{ fontSize: 12 }}><Link href="/afiliados/radar">Oferta origem no Radar</Link> {editing.scoreOrigem != null && `· score origem ${editing.scoreOrigem.toFixed(1)}`}</p>
-            )}
-            <Field label="Conversion point">
-              <Select value={conversionPoint} onChange={(e) => setConversionPoint(e.target.value)}>
-                <option value="">—</option>
-                {Object.entries(CONVERSION_POINT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            <Field label="Rede" htmlFor="catalogo-rede">
+              <Select id="catalogo-rede" value={platFilter} onChange={(e) => setPlatFilter(e.target.value)}>
+                <option value="">Todas</option>
+                {Object.entries(PLATAFORMA_AFILIADO_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </Select>
             </Field>
-            <Field label="Tipo">
-              <Select value={tipoProduto} onChange={(e) => setTipoProduto(e.target.value)}>
-                <option value="">—</option>
-                {Object.entries(TIPO_PRODUTO_AFILIADO_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            <Field label="Ordenar" htmlFor="catalogo-ordem">
+              <Select id="catalogo-ordem" value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)}>
+                <option value="nome">Nome</option>
+                <option value="roi">ROI, maior primeiro</option>
+                <option value="budget">Budget consumido, maior primeiro</option>
               </Select>
             </Field>
-            <Field label="Status operacional (legado — anotação livre; a decisão real vive em Campanha.status)">
-              <Select value={statusOperacional} onChange={(e) => setStatusOp(e.target.value)}>
-                <option value="">—</option>
-                {Object.entries(STATUS_OPERACIONAL_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </Select>
-            </Field>
-            <Field label="Moeda"><Input value={moeda} onChange={(e) => setMoeda(e.target.value)} /></Field>
-            <Field label="Domínio em uso"><Input value={domainUsed} onChange={(e) => setDomainUsed(e.target.value)} /></Field>
-
-            <p style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase" }}>Financeiro</p>
-            <Field label="Budget teste alocado"><Input type="number" step="0.01" value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>
-            {editing && (
-              <div style={{ fontSize: 12, color: "var(--muted-foreground)", marginBottom: 8 }}>
-                Gasto {money(editing.gastoTotalAcumulado, editing.moeda || "USD")} · Receita {money(editing.receitaConfirmadaAcumulada, editing.moeda || "USD")} · ROI {editing.roiReal != null ? `${(editing.roiReal * 100).toFixed(1)}%` : "—"} · CPA alvo {money(editing.cpaAlvoBreakeven, editing.moeda || "USD")} (somente leitura)
-              </div>
+            {filtersOn && (
+              <Button type="button" variant="ghost" onClick={clearFilters}>Limpar</Button>
             )}
+          </div>
 
-            <p style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase" }}>Governança</p>
-            <Field label="Critério de pausa"><Textarea value={criterioPausa} onChange={(e) => setCriterioPausa(e.target.value)} rows={2} /></Field>
-            <Field label="Critério de escala"><Textarea value={criterioEscala} onChange={(e) => setCriterioEscala(e.target.value)} rows={2} /></Field>
-            <div style={{ margin: "12px 0" }}>
-              <ObservacoesEntry
-                label="Observações do produto"
-                value={observacoes}
-                onOpen={() => { setObsError(null); setObsOpen(true) }}
-              />
-            </div>
-            <Field label="Link checkout"><Input value={linkCheckout} onChange={(e) => setCheckout(e.target.value)} maxLength={2048} /></Field>
-            <Field label="Link LP"><Input value={linkLanding} onChange={(e) => setLanding(e.target.value)} maxLength={2048} /></Field>
-
-            {editId && (
-              <>
-                <p style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase" }}>Campanhas</p>
-                <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-                  <Input placeholder="Nome no Google Ads" value={campanhaNome} onChange={(e) => setCampanhaNome(e.target.value)} />
-                  <Input placeholder="Geo" value={campanhaGeo} onChange={(e) => setCampanhaGeo(e.target.value)} style={{ maxWidth: 80 }} />
-                  <Button
-                    type="button"
-                    onClick={addCampanha}
-                    disabled={saving || status !== "ATIVO"}
-                    title={status !== "ATIVO" ? "Campanha nova só em produto ATIVO" : undefined}
-                  >
-                    + Campanha
-                  </Button>
-                </div>
-                {status !== "ATIVO" && (
-                  <p style={{ fontSize: 12, color: "var(--muted-foreground)", marginTop: 0 }}>
-                    Reative o produto para criar campanha. Reativar não religa campanhas pausadas.
-                  </p>
-                )}
-              </>
-            )}
-
-            {error && <FormError>{error}</FormError>}
-            <FormActions>
-              <Button type="submit" disabled={saving}>{saving ? "…" : "Salvar"}</Button>
-            </FormActions>
-          </form>
-        </Modal>
+          {visible.length === 0 ? (
+            <EmptyState>
+              <p>{`Nenhum produto com ${criteria}.`}</p>
+              <Button type="button" variant="ghost" onClick={clearFilters} style={{ marginTop: 12 }}>Limpar filtros</Button>
+            </EmptyState>
+          ) : (
+            <>
+              <p className="ce-catalogo-scroll-hint">Role na horizontal para ver campanhas e ações.</p>
+              <Surface className="ce-data-table ce-animate-in ce-catalogo-scroll">
+                <table aria-label="Catálogo de produtos">
+                  <thead>
+                    <tr style={{ borderBottom: "1px solid var(--border)" }}>
+                      {COLUMNS.map((h) => (
+                        <th key={h} scope="col" style={{ padding: "8px 12px", textAlign: "left", color: "var(--muted-foreground)", fontSize: 13, fontWeight: 600 }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visible.map((p) => {
+                      const n = campanhaCount(p)
+                      const rowBg = p.alertaOrcamentoEstourado ? "color-mix(in oklch, var(--warning) 12%, var(--surface))" : "var(--surface)"
+                      const expandedOpen = expanded === p.id
+                      return (
+                        <Fragment key={p.id}>
+                          <tr style={{ borderBottom: "1px solid var(--border)", background: rowBg }}>
+                            <td className="ce-catalogo-sticky" style={{ padding: "10px 12px", background: rowBg, maxWidth: "16rem" }}>
+                              <div style={{ overflowWrap: "anywhere" }}>{p.nome}</div>
+                              <div style={{ fontSize: 13, color: "var(--muted-foreground)", marginTop: 2 }}>
+                                {p.ofertaDecisaoId ? (
+                                  <Link href="/afiliados/radar" style={{ color: "var(--primary)" }}>Radar: {p.ofertaDecisao?.nome || "origem"}</Link>
+                                ) : p.slug}
+                              </div>
+                              {p.alertaOrcamentoEstourado && <Badge variant="warning" style={{ marginTop: 6 }}>Orçamento estourado</Badge>}
+                            </td>
+                            <td style={{ padding: "10px 12px" }}>{PLATAFORMA_AFILIADO_LABELS[p.plataformaAfil] || p.plataformaAfil}</td>
+                            <td className="ce-catalogo-num" style={{ padding: "10px 12px" }}>{money(p.preco, p.moeda || "USD")}</td>
+                            <td className="ce-catalogo-num" style={{ padding: "10px 12px" }}>{comissaoText(p)}</td>
+                            <td className="ce-catalogo-num" style={{ padding: "10px 12px" }}>{money(p.cpaAlvoBreakeven, p.moeda || "USD")}</td>
+                            <td className="ce-catalogo-num" style={{ padding: "10px 12px" }}>{money(p.cpaReal, p.moeda || "USD")}</td>
+                            <td style={{ padding: "10px 12px" }}><Badge variant="outline">{STATUS_PRODUTO_LABELS[p.status] || p.status}</Badge></td>
+                            <td className="ce-catalogo-num" style={{ padding: "10px 12px" }}>{roiText(p.roiReal)}</td>
+                            <td style={{ padding: "10px 12px" }}>
+                              <button
+                                type="button"
+                                aria-expanded={expandedOpen}
+                                aria-controls={`campanhas-${p.id}`}
+                                onClick={() => setExpanded(expandedOpen ? null : p.id)}
+                                style={{ background: "none", border: "none", color: "var(--primary)", cursor: "pointer", fontSize: 14, minHeight: 44, padding: "0 4px" }}
+                              >
+                                {qty(n, "campanha", "campanhas")}
+                              </button>
+                              {n > 0 && (
+                                <div>
+                                  <Link href={`/afiliados/produtos/${p.id}/comparativo`} style={{ color: "var(--primary)", fontSize: 13 }}>
+                                    Comparar campanhas de {p.nome}
+                                  </Link>
+                                </div>
+                              )}
+                            </td>
+                            <td style={{ padding: "10px 12px", textAlign: "right" }}>
+                              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+                                <Link href={`/afiliados/produtos/${p.id}`} className="ce-btn ce-btn-ghost" aria-label={`Editar ${p.nome}`}>Editar</Link>
+                                <Button
+                                  variant="danger"
+                                  onClick={() => remove(p)}
+                                  aria-label={`Excluir ${p.nome}`}
+                                  disabled={removingId === p.id}
+                                >
+                                  {removingId === p.id ? "Excluindo…" : "Excluir"}
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                          {expandedOpen && (
+                            <tr>
+                              <td colSpan={COLUMNS.length} id={`campanhas-${p.id}`} style={{ padding: "12px 16px 16px", background: "var(--surface-raised)", fontSize: 13 }}>
+                                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))", gap: 12, marginBottom: 12 }}>
+                                  <div>Conversão: {p.conversionPoint ? CONVERSION_POINT_LABELS[p.conversionPoint] || p.conversionPoint : "sem dado"}</div>
+                                  <div>Viabilidade: <Viabilidade campanhas={p.campanhas ?? []} /></div>
+                                  <div>Budget: {money(p.budgetTesteAlocado, p.moeda || "USD")}</div>
+                                  <div>Gasto: {money(p.gastoTotalAcumulado, p.moeda || "USD")}</div>
+                                  <div>Tipo: {p.tipoProduto ? TIPO_PRODUTO_AFILIADO_LABELS[p.tipoProduto] : "sem dado"}</div>
+                                  <div>Score origem: {p.scoreOrigem != null ? p.scoreOrigem.toFixed(1) : "sem dado"}</div>
+                                  <div>LTV: {money(p.ltvEstimadoRebill, p.moeda || "USD")}</div>
+                                  <div>Receita: {money(p.receitaConfirmadaAcumulada, p.moeda || "USD")}</div>
+                                  <div>Budget consumido: {p.percentualBudgetConsumido != null ? `${(p.percentualBudgetConsumido * 100).toFixed(0)}%` : "sem dado"}</div>
+                                  <div>Início teste: {dateText(p.dataInicioTeste)}</div>
+                                  <div>Dados atualizados: {dateText(p.dataUltimaAtualizacaoDados)}</div>
+                                  <div>
+                                    Domínio: {textOrMissing(p.domainUsed)}{" "}
+                                    {p.domainReputation && p.domainReputation !== "ok" && (
+                                      <Link href="/afiliados/radar"><Badge variant="warning">{p.domainReputation}</Badge></Link>
+                                    )}
+                                  </div>
+                                  <div>Pausa: {textOrMissing(p.criterioPausa)}</div>
+                                  <div>Escala: {textOrMissing(p.criterioEscala)}</div>
+                                </div>
+                                {n === 0 ? (
+                                  <div style={{ color: "var(--muted-foreground)" }}>Nenhuma campanha. <Link href={`/afiliados/produtos/${p.id}`} style={{ color: "var(--primary)" }}>Abra a ficha para criar uma.</Link></div>
+                                ) : (
+                                  <table style={{ width: "max-content", maxWidth: "100%", borderCollapse: "collapse" }}>
+                                    <thead>
+                                      <tr style={{ color: "var(--muted-foreground)", textAlign: "left" }}>
+                                        <th scope="col" style={{ padding: 4 }}>Campanha Ads</th>
+                                        <th scope="col" style={{ padding: 4 }}>Conta</th>
+                                        <th scope="col" style={{ padding: 4 }}>Geo</th>
+                                        <th scope="col" style={{ padding: 4 }}>Papel</th>
+                                        <th scope="col" style={{ padding: 4 }}>Status</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {(p.campanhas ?? []).map((c) => (
+                                        <tr key={c.id}>
+                                          <td style={{ padding: 4, maxWidth: "16rem", overflowWrap: "anywhere" }}>
+                                            <Link href={`/afiliados/campanhas/${c.id}`} style={{ color: "var(--primary)" }}>
+                                              {c.nomeCampanhaGoogleAds}
+                                            </Link>
+                                          </td>
+                                          <td style={{ padding: 4 }}>{c.nomeContaAds || c.contaTrafego?.nome || "sem dado"}</td>
+                                          <td style={{ padding: 4 }}>{c.geo || "sem dado"}</td>
+                                          <td style={{ padding: 4 }}>{PAPEL_CONTA_ADS_LABELS[c.papelConta] || c.papelConta}</td>
+                                          <td style={{ padding: 4 }}>
+                                            {STATUS_OPERACIONAL_LABELS[c.status] || c.status}
+                                            {c.alertaOrcamentoEstourado && <Badge variant="warning" style={{ marginLeft: 6 }}>estouro</Badge>}
+                                          </td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                )}
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </Surface>
+            </>
+          )}
+        </>
       )}
 
-      <ObservacoesEditorModal
-        open={obsOpen}
-        title="Observações do produto"
-        value={observacoes}
-        saving={obsSaving}
-        error={obsError}
-        onClose={() => !obsSaving && setObsOpen(false)}
-        onSave={saveObservacoes}
-      />
     </div>
+  )
+}
+
+function Viabilidade({ campanhas }: { campanhas: CampanhaResumo[] }) {
+  const v = computeViabilidadeProduto(campanhas)
+  const partes = Object.entries(v.porStatus).map(([status, n]) => `${n} ${STATUS_OPERACIONAL_LABELS[status] || status}`)
+  if (!partes.length) return "sem dado"
+  return (
+    <>
+      {partes.join(" · ")}
+      {(v.falhaExecucao > 0 || v.falhaMercado > 0) && (
+        <span style={{ color: "var(--muted-foreground)" }}>
+          {" · "}
+          {v.falhaExecucao > 0 && `${v.falhaExecucao} falha de execução`}
+          {v.falhaExecucao > 0 && v.falhaMercado > 0 && " · "}
+          {v.falhaMercado > 0 && `${v.falhaMercado} falha de mercado`}
+        </span>
+      )}
+    </>
   )
 }

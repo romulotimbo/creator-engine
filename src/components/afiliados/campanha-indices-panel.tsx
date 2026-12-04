@@ -30,12 +30,12 @@ export type IndiceVigente = {
 }
 
 function num(v: number | null | undefined) {
-  if (v == null) return "—"
+  if (v == null) return "sem dado"
   return v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })
 }
 
 function pct(v: number | null | undefined) {
-  if (v == null) return "—"
+  if (v == null) return "sem dado"
   return `${v}%`
 }
 
@@ -165,11 +165,9 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
 
   return (
     <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
-      <p style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase", marginBottom: 8 }}>
-        Índices do experimento
-      </p>
+      <h2 className="ce-ficha-section">Índices do experimento</h2>
       <p style={{ fontSize: 12, color: "var(--muted-foreground)", marginBottom: 6 }}>
-        Lance e status são registro no Creator Engine — não escrevem no Google Ads.
+        Lance e status são registro no Creator Engine. Não escrevem no Google Ads.
       </p>
       <p style={{ fontSize: 12, color: "var(--muted-foreground)", marginBottom: 16 }}>
         Métricas do índice = acumulado Ads desde o início da campanha, distintos do rollup por venda confirmada.
@@ -185,7 +183,7 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
             extraHeader={<><th style={th}>Match</th><th style={th}>Validado</th><th style={th}>Negativado</th></>}
             extraCell={(i) => (
               <>
-                <td style={td}>{CORRESPONDENCIA_LABELS[i.correspondencia || ""] || i.correspondencia || "—"}</td>
+                <td style={td}>{CORRESPONDENCIA_LABELS[i.correspondencia || ""] || i.correspondencia || "sem dado"}</td>
                 <td style={td}>
                   <button type="button" onClick={() => toggleFlag(i, "validadoVisualmente")} disabled={busy} style={linkBtn}>
                     {i.validadoVisualmente ? "sim" : "não"}
@@ -234,7 +232,7 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
           <Field label="Lance %">
             <Input type="number" step="0.01" value={kw.lance} onChange={(e) => setKw({ ...kw, lance: e.target.value })} />
           </Field>
-          <Button type="submit" disabled={busy}>Adicionar</Button>
+          <Button type="submit" disabled={busy} aria-label="Adicionar palavra-chave">Adicionar</Button>
         </form>
       </Bloco>
 
@@ -281,7 +279,7 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
           <Field label="Lance %">
             <Input type="number" step="0.01" value={local.lance} onChange={(e) => setLocal({ ...local, lance: e.target.value })} />
           </Field>
-          <Button type="submit" disabled={busy}>Adicionar</Button>
+          <Button type="submit" disabled={busy} aria-label="Adicionar local">Adicionar</Button>
         </form>
       </Bloco>
 
@@ -314,7 +312,7 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
           <Field label="Lance %">
             <Input type="number" step="0.01" value={publico.lance} onChange={(e) => setPublico({ ...publico, lance: e.target.value })} />
           </Field>
-          <Button type="submit" disabled={busy}>Adicionar</Button>
+          <Button type="submit" disabled={busy} aria-label="Adicionar público">Adicionar</Button>
         </form>
       </Bloco>
     </Surface>
@@ -328,16 +326,16 @@ function TRIO_ORDER(list: IndiceVigente[]) {
 
 function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <div style={{ marginBottom: 20 }}>
-      <p style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>{titulo}</p>
+    <section style={{ marginBottom: 20 }}>
+      <h3 style={{ fontSize: 14, fontWeight: 600, margin: "0 0 8px" }}>{titulo}</h3>
       {children}
-    </div>
+    </section>
   )
 }
 
 const th: CSSProperties = { padding: 4, textAlign: "left", color: "var(--muted-foreground)", fontWeight: 500 }
 const td: CSSProperties = { padding: 4 }
-const linkBtn: CSSProperties = { background: "none", border: "none", color: "var(--primary)", cursor: "pointer", fontSize: 12, padding: 0 }
+const linkBtn: CSSProperties = { background: "none", border: "none", color: "var(--primary)", cursor: "pointer", fontSize: 13, padding: "0.5rem", minHeight: 44, minWidth: 44 }
 const formRow: CSSProperties = { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end", marginTop: 10 }
 
 function Tabela({
@@ -365,87 +363,118 @@ function Tabela({
   busy: boolean
   showRoi: boolean
 }) {
+  function nomeDe(i: IndiceVigente) {
+    return label ? label(i) : i.chave
+  }
+
+  function abrir(i: IndiceVigente) {
+    if (editId === i.id) setEditId(null)
+    else {
+      setLinhaForm(emptyLinha(i.vigente))
+      setEditId(i.id)
+    }
+  }
+
+  function editor(i: IndiceVigente) {
+    if (editId !== i.id) return null
+    return (
+      <form onSubmit={(e) => { e.preventDefault(); onRegistrar(i.id) }} style={formRow}>
+        <Field label="Status">
+          <Select value={linhaForm.status} onChange={(e) => setLinhaForm({ ...linhaForm, status: e.target.value })}>
+            {Object.entries(STATUS_INDICE_LABELS).map(([k, v]) => (
+              <option key={k} value={k}>{v}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Lance %">
+          <Input type="number" step="0.01" value={linhaForm.ajusteLancePct} onChange={(e) => setLinhaForm({ ...linhaForm, ajusteLancePct: e.target.value })} required />
+        </Field>
+        <Field label="CPC"><Input type="number" step="0.0001" value={linhaForm.cpc} onChange={(e) => setLinhaForm({ ...linhaForm, cpc: e.target.value })} /></Field>
+        <Field label="Cliques"><Input type="number" value={linhaForm.cliques} onChange={(e) => setLinhaForm({ ...linhaForm, cliques: e.target.value })} /></Field>
+        <Field label="Impressões"><Input type="number" value={linhaForm.impressoes} onChange={(e) => setLinhaForm({ ...linhaForm, impressoes: e.target.value })} /></Field>
+        <Field label="Vendas em dólar"><Input type="number" step="0.01" value={linhaForm.vendasConversao} onChange={(e) => setLinhaForm({ ...linhaForm, vendasConversao: e.target.value })} /></Field>
+        <Field label="Custo da conversão"><Input type="number" step="0.01" value={linhaForm.custoConversao} onChange={(e) => setLinhaForm({ ...linhaForm, custoConversao: e.target.value })} /></Field>
+        {showRoi && (
+          <Field label="ROI"><Input type="number" step="0.0001" value={linhaForm.roi} onChange={(e) => setLinhaForm({ ...linhaForm, roi: e.target.value })} /></Field>
+        )}
+        <Button type="submit" disabled={busy}>Gravar linha</Button>
+      </form>
+    )
+  }
+
   return (
-    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-      <thead>
-        <tr>
-          <th style={th}>Índice</th>
-          {extraHeader}
-          <th style={th}>Status</th>
-          <th style={th}>Lance</th>
-          <th style={th}>CPC</th>
-          <th style={th}>Cliques</th>
-          <th style={th}>Impr.</th>
-          <th style={th}>Vendas U$</th>
-          <th style={th}>Custo conv.</th>
-          {showRoi && <th style={th}>ROI</th>}
-          <th style={th} />
-        </tr>
-      </thead>
-      <tbody>
-        {indices.map((i) => (
-          <FragmentRow key={i.id}>
+    <>
+      <div className="ce-indice-scroll ce-indice-table">
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <thead>
             <tr>
-              <td style={td}>{label ? label(i) : i.chave}</td>
-              {extraCell?.(i)}
-              <td style={td}>{i.vigente ? STATUS_INDICE_LABELS[i.vigente.status] || i.vigente.status : "—"}</td>
-              <td style={td}>{i.vigente ? pct(i.vigente.ajusteLancePct) : "—"}</td>
-              <td style={td}>{num(i.vigente?.cpc)}</td>
-              <td style={td}>{num(i.vigente?.cliques)}</td>
-              <td style={td}>{num(i.vigente?.impressoes)}</td>
-              <td style={td}>{num(i.vigente?.vendasConversao)}</td>
-              <td style={td}>{num(i.vigente?.custoConversao)}</td>
-              {showRoi && <td style={td}>{num(i.vigente?.roi)}</td>}
-              <td style={td}>
-                <button
-                  type="button"
-                  style={linkBtn}
-                  onClick={() => {
-                    if (editId === i.id) setEditId(null)
-                    else {
-                      setLinhaForm(emptyLinha(i.vigente))
-                      setEditId(i.id)
-                    }
-                  }}
-                >
-                  {editId === i.id ? "fechar" : "registrar"}
-                </button>
-              </td>
+              <th style={th}>Índice</th>
+              {extraHeader}
+              <th style={th}>Status</th>
+              <th style={th}>Lance</th>
+              <th style={th}>CPC</th>
+              <th style={th}>Cliques</th>
+              <th style={th}>Impressões</th>
+              <th style={th}>Vendas em dólar</th>
+              <th style={th}>Custo da conversão</th>
+              {showRoi && <th style={th}>ROI</th>}
+              <th style={th}>Ação</th>
             </tr>
-            {editId === i.id && (
-              <tr>
-                <td colSpan={12} style={{ padding: "8px 4px 12px" }}>
-                  <form
-                    onSubmit={(e) => { e.preventDefault(); onRegistrar(i.id) }}
-                    style={formRow}
-                  >
-                    <Field label="Status">
-                      <Select value={linhaForm.status} onChange={(e) => setLinhaForm({ ...linhaForm, status: e.target.value })}>
-                        {Object.entries(STATUS_INDICE_LABELS).map(([k, v]) => (
-                          <option key={k} value={k}>{v}</option>
-                        ))}
-                      </Select>
-                    </Field>
-                    <Field label="Lance %">
-                      <Input type="number" step="0.01" value={linhaForm.ajusteLancePct} onChange={(e) => setLinhaForm({ ...linhaForm, ajusteLancePct: e.target.value })} required />
-                    </Field>
-                    <Field label="CPC"><Input type="number" step="0.0001" value={linhaForm.cpc} onChange={(e) => setLinhaForm({ ...linhaForm, cpc: e.target.value })} /></Field>
-                    <Field label="Cliques"><Input type="number" value={linhaForm.cliques} onChange={(e) => setLinhaForm({ ...linhaForm, cliques: e.target.value })} /></Field>
-                    <Field label="Impressões"><Input type="number" value={linhaForm.impressoes} onChange={(e) => setLinhaForm({ ...linhaForm, impressoes: e.target.value })} /></Field>
-                    <Field label="Vendas U$"><Input type="number" step="0.01" value={linhaForm.vendasConversao} onChange={(e) => setLinhaForm({ ...linhaForm, vendasConversao: e.target.value })} /></Field>
-                    <Field label="Custo conv."><Input type="number" step="0.01" value={linhaForm.custoConversao} onChange={(e) => setLinhaForm({ ...linhaForm, custoConversao: e.target.value })} /></Field>
-                    {showRoi && (
-                      <Field label="ROI"><Input type="number" step="0.0001" value={linhaForm.roi} onChange={(e) => setLinhaForm({ ...linhaForm, roi: e.target.value })} /></Field>
-                    )}
-                    <Button type="submit" disabled={busy}>Gravar linha</Button>
-                  </form>
-                </td>
-              </tr>
-            )}
-          </FragmentRow>
-        ))}
-      </tbody>
-    </table>
+          </thead>
+          <tbody>
+            {indices.map((i) => {
+              const nome = nomeDe(i)
+              const status = i.vigente ? STATUS_INDICE_LABELS[i.vigente.status] || i.vigente.status : "sem dado"
+              const lance = i.vigente ? pct(i.vigente.ajusteLancePct) : "sem dado"
+              return (
+                <FragmentRow key={i.id}>
+                  <tr>
+                    <td style={td}>{nome}</td>
+                    {extraCell?.(i)}
+                    <td style={td}>{status}</td>
+                    <td style={td}>{lance}</td>
+                    <td style={td}>{num(i.vigente?.cpc)}</td>
+                    <td style={td}>{num(i.vigente?.cliques)}</td>
+                    <td style={td}>{num(i.vigente?.impressoes)}</td>
+                    <td style={td}>{num(i.vigente?.vendasConversao)}</td>
+                    <td style={td}>{num(i.vigente?.custoConversao)}</td>
+                    {showRoi && <td style={td}>{num(i.vigente?.roi)}</td>}
+                    <td style={td}>
+                      <button type="button" className="ce-indice-acao" aria-label={editId === i.id ? `Fechar registro de ${nome}` : `Registrar linha de ${nome}`} onClick={() => abrir(i)}>
+                        {editId === i.id ? "Fechar" : "Registrar"}
+                      </button>
+                    </td>
+                  </tr>
+                  {editId === i.id && (
+                    <tr>
+                      <td colSpan={12} style={{ padding: "8px 4px 12px" }}>{editor(i)}</td>
+                    </tr>
+                  )}
+                </FragmentRow>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="ce-indice-cards">
+        {indices.map((i) => {
+          const nome = nomeDe(i)
+          const status = i.vigente ? STATUS_INDICE_LABELS[i.vigente.status] || i.vigente.status : "sem dado"
+          const lance = i.vigente ? pct(i.vigente.ajusteLancePct) : "sem dado"
+          return (
+            <article key={i.id} className="ce-indice-card">
+              <p style={{ fontWeight: 600 }}>{nome}</p>
+              <p>Status: {status}</p>
+              <p>Lance: {lance}</p>
+              <button type="button" className="ce-indice-acao" aria-label={editId === i.id ? `Fechar registro de ${nome}` : `Registrar linha de ${nome}`} onClick={() => abrir(i)}>
+                {editId === i.id ? "Fechar" : "Registrar"}
+              </button>
+              {editor(i)}
+            </article>
+          )
+        })}
+      </div>
+    </>
   )
 }
 

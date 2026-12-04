@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { tk } from "@/lib/tokens"
 
@@ -189,14 +189,26 @@ export function EmptyState({ children, className = "" }: { children: React.React
   return <div className={`ce-empty-state ${className}`}>{children}</div>
 }
 
+const ModalContext = createContext<{ titleId: string; requestClose: () => void } | null>(null)
+
 export function ModalHeader({ title, onClose }: { title: string; onClose: () => void }) {
+  const ctx = useContext(ModalContext)
   return (
     <div className="ce-modal-header">
-      <h2>{title}</h2>
-      <button type="button" className="ce-modal-close" onClick={onClose} aria-label="Fechar">
+      <h2 id={ctx?.titleId}>{title}</h2>
+      <button type="button" className="ce-modal-close" onClick={ctx?.requestClose ?? onClose} aria-label="Fechar">
         ✕
       </button>
     </div>
+  )
+}
+
+export function ModalCancel({ children = "Cancelar", disabled }: { children?: React.ReactNode; disabled?: boolean }) {
+  const ctx = useContext(ModalContext)
+  return (
+    <Button type="button" variant="ghost" disabled={disabled} onClick={() => (ctx?.requestClose ?? undefined)?.()}>
+      {children}
+    </Button>
   )
 }
 
@@ -260,38 +272,185 @@ export function StatCard({
   )
 }
 
+type ModalEntry = {
+  id: string
+  overlay: HTMLElement | null
+  opener: HTMLElement | null
+}
+
+const modalStack: ModalEntry[] = []
+const inerted = new Set<HTMLElement>()
+
+const FOCUSABLE = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled]):not([type='hidden'])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "[tabindex]:not([tabindex='-1'])",
+].join(",")
+
+function focusables(root: HTMLElement) {
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0)
+}
+
+function focusEntry(panel: HTMLElement) {
+  const nodes = focusables(panel)
+  const field = nodes.find((el) => /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))
+  ;(field ?? nodes[0] ?? panel).focus()
+}
+
+function syncModalStack() {
+  inerted.forEach((el) => el.removeAttribute("inert"))
+  inerted.clear()
+  const top = modalStack[modalStack.length - 1]
+  modalStack.forEach((entry, index) => {
+    const overlay = entry.overlay
+    if (!overlay) return
+    overlay.style.zIndex = String(10000 + index * 20)
+    if (entry === top) delete overlay.dataset.buried
+    else overlay.dataset.buried = "true"
+  })
+  const main = document.querySelector<HTMLElement>(".ce-main")
+  if (!top) {
+    document.body.style.overflow = ""
+    if (main) main.style.overflow = ""
+    return
+  }
+  document.body.style.overflow = "hidden"
+  if (main) main.style.overflow = "hidden"
+  document.querySelectorAll<HTMLElement>("body > *").forEach((el) => {
+    if (el === top.overlay) return
+    el.setAttribute("inert", "")
+    inerted.add(el)
+  })
+}
+
 /** Modal em portal (document.body) — evita ficar atrás de cards com ce-animate-in. */
 export function Modal({
   open,
   onClose,
   children,
   maxWidth = "42rem",
+  dismissOnScrim = true,
+  isDirty = false,
+  busy = false,
 }: {
   open: boolean
   onClose: () => void
   children: React.ReactNode
   maxWidth?: string
+  /** Formulário passa false: o scrim não descarta o que foi digitado. */
+  dismissOnScrim?: boolean
+  isDirty?: boolean
+  busy?: boolean
 }) {
   const [mounted, setMounted] = useState(false)
+  const titleId = useId()
+  const overlayRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+  const dismissRef = useRef(dismissOnScrim)
+  const dirtyRef = useRef(isDirty)
+  const busyRef = useRef(busy)
+  onCloseRef.current = onClose
+  dismissRef.current = dismissOnScrim
+  dirtyRef.current = isDirty
+  busyRef.current = busy
+
+  const requestClose = useCallback(() => {
+    if (busyRef.current) return
+    if (dirtyRef.current && !window.confirm("Descartar as alterações?")) return
+    onCloseRef.current()
+  }, [])
+
   useEffect(() => setMounted(true), [])
+
+  useLayoutEffect(() => {
+    if (!open || !overlayRef.current || !panelRef.current) return
+    const entry: ModalEntry = {
+      id: titleId,
+      overlay: overlayRef.current,
+      opener: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+    }
+    modalStack.push(entry)
+    syncModalStack()
+    const panel = panelRef.current
+    if (panel) focusEntry(panel)
+
+    function onKey(e: KeyboardEvent) {
+      if (modalStack[modalStack.length - 1] !== entry) return
+      if (e.key === "Escape") {
+        e.preventDefault()
+        e.stopPropagation()
+        requestClose()
+        return
+      }
+      if (e.key !== "Tab") return
+      const root = panelRef.current
+      if (!root) return
+      const nodes = focusables(root)
+      if (nodes.length === 0) {
+        e.preventDefault()
+        root.focus()
+        return
+      }
+      const first = nodes[0]
+      const last = nodes[nodes.length - 1]
+      const active = document.activeElement
+      const outside = !(active instanceof Node) || !root.contains(active)
+      if (e.shiftKey && (active === first || outside)) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && (active === last || outside)) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("keydown", onKey)
+      const index = modalStack.indexOf(entry)
+      if (index >= 0) modalStack.splice(index, 1)
+      syncModalStack()
+      const back = entry.opener
+      const next = modalStack[modalStack.length - 1]
+      if (back && document.contains(back) && (!next || next.overlay?.contains(back) || !next.overlay)) {
+        back.focus()
+      } else if (next?.overlay) {
+        const panel = next.overlay.querySelector<HTMLElement>(".ce-modal-panel")
+        if (panel) focusEntry(panel)
+      }
+    }
+  }, [open, mounted, requestClose, titleId])
 
   if (!open || !mounted) return null
 
   return createPortal(
-    <div
-      className="ce-modal-overlay"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-    >
+    <ModalContext.Provider value={{ titleId, requestClose }}>
       <div
-        className="ce-modal-panel"
-        style={{ maxWidth }}
-        onClick={(e) => e.stopPropagation()}
+        ref={overlayRef}
+        className="ce-modal-overlay"
+        onClick={() => {
+          if (!dismissRef.current) return
+          requestClose()
+        }}
       >
-        {children}
+        <div
+          ref={panelRef}
+          className="ce-modal-panel"
+          style={{ ["--ce-modal-max" as string]: maxWidth }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-busy={busy || undefined}
+          tabIndex={-1}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {children}
+        </div>
       </div>
-    </div>,
+    </ModalContext.Provider>,
     document.body,
   )
 }
