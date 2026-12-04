@@ -4,11 +4,15 @@
 TBD - created by archiving change offer-governance-features. Update Purpose after archive.
 ## Requirements
 ### Requirement: discoverySource field on OfertaDecisao
-`OfertaDecisao` SHALL ter um campo `discoverySource` (String, nullable, enum-like) que registra a origem da descoberta da oferta. Valores permitidos: `search_from`, `network_direct`, `glimpse`, `keyword_planner`, `indicacao`, `outro`.
+`OfertaDecisao` SHALL ter um campo `discoverySource` (String, nullable, enum-like) que registra a origem da descoberta da oferta. Valores permitidos: `search_from`, `network_direct`, `glimpse`, `keyword_planner`, `indicacao`, `flowspy`, `outro`.
 
 #### Scenario: Set discovery source on creation
 - **WHEN** o operador cria uma oferta informando `discoverySource = "network_direct"`
 - **THEN** o valor é persistido no campo
+
+#### Scenario: Set FlowSpy as discovery source
+- **WHEN** o operador cria ou edita uma oferta informando `discoverySource = "flowspy"`
+- **THEN** o valor é persistido e retornado na API com rótulo **FlowSpy** na UI
 
 #### Scenario: Discovery source is optional
 - **WHEN** uma oferta é criada sem `discoverySource`
@@ -34,11 +38,15 @@ O campo `discoverySource` SHALL ser incluído nos responses da API de listagem e
 - **THEN** é possível calcular externamente `AVG(scoreCalculado) GROUP BY discoverySource` usando os dados do endpoint de listagem
 
 ### Requirement: origem_descoberta como coluna e filtro no Radar
-A tabela do Radar SHALL expor `discoverySource` como coluna (default oculta, ligável no toggle) e como filtro (“só o que veio do Planejador”, “indicação”, etc.), usando os valores já permitidos: `search_from`, `network_direct`, `glimpse`, `keyword_planner`, `indicacao`, `outro`.
+A tabela do Radar SHALL expor `discoverySource` como coluna (default oculta, ligável no toggle) e como filtro (“só o que veio do Planejador”, “indicação”, “FlowSpy”, etc.), usando os valores permitidos: `search_from`, `network_direct`, `glimpse`, `keyword_planner`, `indicacao`, `flowspy`, `outro`.
 
 #### Scenario: Filtrar por keyword_planner
 - **WHEN** o operador seleciona origem `keyword_planner`
 - **THEN** apenas ofertas com `discoverySource = "keyword_planner"` são listadas
+
+#### Scenario: Filtrar por flowspy
+- **WHEN** o operador seleciona origem `flowspy`
+- **THEN** apenas ofertas com `discoverySource = "flowspy"` são listadas
 
 #### Scenario: Coluna visível após toggle
 - **WHEN** o operador liga a coluna Origem
