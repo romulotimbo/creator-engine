@@ -232,8 +232,8 @@ export default function CredenciaisPanel({
         </Surface>
       )}
 
-      <Surface className="ce-data-table" style={{ overflow: "hidden", padding: 0 }}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+      <Surface className="ce-data-table" style={{ overflowX: "auto", WebkitOverflowScrolling: "touch", maxWidth: "100%", minWidth: 0, padding: 0 }}>
+        <table style={{ width: "100%", minWidth: isGlobal ? 720 : 620, borderCollapse: "collapse" }}>
           <thead>
             <tr style={{ borderBottom: "1px solid var(--border)" }}>
               {headers.map((h) => (
@@ -253,10 +253,12 @@ export default function CredenciaisPanel({
                 <td style={{ padding: "12px 16px", color: "var(--foreground)", fontSize: 13 }}>{c.chave}</td>
                 <td style={{ padding: "12px 16px", color: "var(--faint)", fontSize: 13, letterSpacing: 2 }} data-mono="true">••••••••</td>
                 <td style={{ padding: "12px 16px", color: "var(--faint)", fontSize: 12 }}>{c.notas ?? "—"}</td>
-                <td style={{ padding: "12px 16px", display: "flex", gap: 6 }}>
+                <td style={{ padding: "12px 16px", whiteSpace: "nowrap" }}>
+                  <div style={{ display: "flex", gap: 6 }}>
                   <Button variant="ghost" onClick={() => openReveal(c)} style={{ padding: "4px 10px", fontSize: 12, color: "var(--warning)" }}>Ver</Button>
                   <Button variant="ghost" onClick={() => openEdit(c)} style={{ padding: "4px 10px", fontSize: 12 }}>Editar</Button>
                   <Button variant="danger" onClick={() => remove(c)} style={{ padding: "4px 10px", fontSize: 12 }}>Excluir</Button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -277,7 +279,7 @@ export default function CredenciaisPanel({
           <p style={{ color: "var(--faint)", fontSize: 13 }}>Sem registros ainda.</p>
         ) : (
           auditLogs.map((l, i) => (
-            <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0", borderBottom: i < auditLogs.length - 1 ? "1px solid var(--border)" : "none" }}>
+            <div key={i} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, padding: "6px 0", borderBottom: i < auditLogs.length - 1 ? "1px solid var(--border)" : "none" }}>
               <span style={{ padding: "1px 8px", borderRadius: 20, fontSize: 11, fontWeight: 600, background: (ACAO_COR[l.acao] || "var(--faint)") + "20", color: ACAO_COR[l.acao] || "var(--faint)" }}>{l.acao}</span>
               <span style={{ color: "var(--foreground)", fontSize: 13 }}>{l.credencialChave}</span>
               <span style={{ color: "var(--faint)", fontSize: 12 }}>{l.usuarioEmail}</span>
