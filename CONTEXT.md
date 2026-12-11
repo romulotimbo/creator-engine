@@ -9,8 +9,27 @@ Candidata no Radar, antes de gastar tráfego. Responde “vale testar?”.
 _Avoid_: campanha, produto (quando o assunto é keep/kill de teste em andamento)
 
 **ProdutoAfiliado**:
-Oferta já em execução no catálogo. Agrega uma ou mais Campanhas. Permanece testável mesmo se uma Campanha for diagnosticada como erro e substituída por outra. `status` é presença no catálogo (`ATIVO`/`PAUSADO`/`ARQUIVADO`): pausar o produto pausa campanhas `TESTANDO`/`ESCALANDO`; reativar o produto não religa campanhas; campanha nova só com produto `ATIVO`.
-_Avoid_: campanha, oferta, OfertaDecisao; achar que pausar uma campanha pausa o produto
+Oferta já em execução no catálogo. Agrega uma ou mais Campanhas. Permanece testável mesmo se uma Campanha for diagnosticada como erro e substituída por outra. `status` é presença no catálogo (`ATIVO`/`PAUSADO`/`ARQUIVADO`), mudado à mão — com dois automatismos: pausar o produto pausa campanhas `TESTANDO`/`ESCALANDO`; e quando a última campanha no ar sai (pausa, encerramento ou exclusão) o produto vai a `PAUSADO` com **Origem da pausa** `AUTOMATICA`. Reativar o produto não religa campanhas; campanha nova só com produto `ATIVO`.
+_Avoid_: campanha, OfertaDecisao; achar que pausar uma campanha com outra ainda no ar pausa o produto
+
+**Oferta (UI)**:
+Unidade de gestão das telas: `OfertaDecisao` + seu `ProdutoAfiliado` (1:1 na prática) + Campanhas. Produto sem oferta no Radar também é uma Oferta. Ficha em `/afiliados/ofertas/[id]`.
+_Avoid_: confundir com a entidade `OfertaDecisao` (só a parte do Radar)
+
+**Fase da oferta**:
+Derivada, nunca gravada: Garimpo → Análise → Aprovada → Teste → Escala → Pausada → Encerrada (ou Descartada). Com produto, vem das campanhas (alguma ESCALANDO = Escala; TESTANDO = Teste) e do status do produto; sem produto, do `statusDecisao`.
+_Avoid_: criar status novo para manter em sincronia
+
+**Origem da pausa**:
+`ProdutoAfiliado.pausaOrigem`: `AUTOMATICA` (última campanha saiu do ar) ou `MANUAL` (operador). Reativar campanha de produto pausado automaticamente reativa o produto; pausado manualmente, a API recusa (422) até reativar a oferta.
+_Avoid_: reativar campanha para "religar" uma oferta pausada à mão
+
+**ROI projetado**:
+(Comissão APROVADA + PENDENTE × taxa de aprovação da plataforma) ÷ gasto, mostrado ao lado do ROI confirmado no Painel. Só leitura gerencial.
+_Avoid_: usar em regra da Fila (decisão é pelo confirmado)
+
+**Gatilho de SOP**:
+Momento em que o SOP é recomendado: fase da oferta, regra da Fila, campanha nova ou rotina. Recomenda, nunca bloqueia.
 
 **Campanha**:
 Uma campanha do Google Ads ligada a um ProdutoAfiliado (geo, estratégia, conta). É o grão do diagnóstico keep/kill. Pausar ou encerrar uma Campanha não implica, por si, que o produto é inviável. Pausa no Creator Engine não escreve no Google Ads.

@@ -299,12 +299,12 @@ Os módulos abaixo **não estão no `schema.prisma` atual**. Adicionar antes de 
 Creator Engine
 ├── Dashboard Global        /               IMPLEMENTADO
 ├── Personas (PersonaForge) /personas       IMPLEMENTADO
-├── Afiliados               /afiliados      IMPLEMENTADO
-│   ├── Contas              /afiliados
-│   ├── Radar               /afiliados/radar
-│   ├── Catálogo            /afiliados/produtos
-│   ├── Fila de Decisão     /afiliados/fila
-│   └── Não-Reconciliados   /afiliados/nao-reconciliados
+├── Afiliados               /afiliados      IMPLEMENTADO (3 abas)
+│   ├── Painel              /afiliados                 (retorno, ofertas ativas + Fila, novas, rotinas, saúde)
+│   │                       /afiliados/fila, /nao-reconciliados ("ver tudo" a partir do Painel)
+│   ├── Ofertas             /afiliados/ofertas         (Novas | Ativas | Paradas; ficha /ofertas/[id])
+│   │                       /afiliados/radar, /produtos, /campanhas (seguem por URL)
+│   └── Configuração        /afiliados/configuracao    (contas de tráfego + limiares)
 ├── Calendário              /calendario     IMPLEMENTADO
 ├── Financeiro              /financeiro     IMPLEMENTADO
 ├── Discovery               /discovery      IMPLEMENTADO
@@ -379,6 +379,29 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   `afiliados-regras-teste-escala` e correlatas. Change arquivada em
   `openspec/changes/archive/2026-09-05-afiliados-ciclo-teste-escala/`
   (decisões originais em `.scratch/afiliados-ciclo-oportunidade-escala/issues/`).
+
+### Afiliados — Visão gerencial (change `afiliados-visao-gerencial`)
+
+- **Navegação em 3 abas:** Painel | Ofertas | Configuração. Telas antigas (Radar, Catálogo,
+  Fila, Não-reconciliados, ficha de campanha) continuam por URL. A lista de contas saiu de
+  `/afiliados` para `/afiliados/configuracao`.
+- **Painel** (`src/lib/afiliados/painel.ts`): ROI confirmado × projetado (projetado = APROVADA +
+  PENDENTE × taxa de aprovação da plataforma, 90d, fallback `afiliados.taxaAprovacaoPadrao`);
+  regras da Fila decidem só pelo confirmado.
+- **Oferta (UI)** = `OfertaDecisao` + `ProdutoAfiliado` + campanhas; fase derivada em
+  `src/lib/afiliados/oferta-fase.ts` (nunca gravada). Lista em `src/lib/afiliados/ofertas.ts`.
+- **Ciclo de status** (`src/lib/afiliados/pausa-produto.ts`): última campanha fora do ar pausa o
+  produto (`pausaOrigem=AUTOMATICA`); reativar campanha reativa produto só se a pausa foi
+  automática (manual → 422). `ProdutoStatusLog` registra tudo.
+- **Regra `teste.semTracao`** (`regras/sem-tracao.ts`): 48h+, 2 dias sem impressão ou < 5 cliques.
+- **SOPs com gatilho** (`src/lib/sops/`): `Sop.gatilho` (`fase:`, `regra:`, `evento:CAMPANHA_NOVA`,
+  `rotina:`), `SopPasso.campoVinculado` (grava na oferta pela rota existente), descrição com
+  `{{limiar:chave}}`. Execução na aba SOPs da ficha da oferta; recomendação, nunca bloqueio.
+- **Limiares editáveis** em Configuração (`/api/afiliados/limiares`).
+- **SQL prod (rodar no VPS antes do merge na `main`, nesta ordem):**
+  `prisma/sql/20-afiliados-visao-gerencial.sql` (schema) e `prisma/sql/21-sops-afiliados.sql`
+  (reorganiza os 5 SOPs e cria 6–9 + rotinas em RASCUNHO; não toca SOP que já tem gatilho).
+- **Spec:** `openspec/changes/afiliados-visao-gerencial/`.
 
 ---
 
