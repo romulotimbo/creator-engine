@@ -32,5 +32,5 @@
 ## 5. Docs e deploy
 
 - [x] 5.1 `CONTEXT.md` e `CLAUDE.md`
-- [ ] 5.2 Rodar `20-…sql` e `21-…sql` no VPS antes do merge na `main`
+- [x] 5.2 Rodar `20-…sql` e `21-…sql` no VPS antes do merge na `main`
 - [ ] 5.3 Revisar os SOPs em rascunho e promover para ATIVO

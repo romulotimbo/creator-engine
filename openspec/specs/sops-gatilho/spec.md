@@ -1,0 +1,32 @@
+# sops-gatilho Specification
+
+## Purpose
+SOPs ligados ao ciclo de afiliados: gatilho (fase, regra da Fila, evento, rotina), passo com campo vinculado à oferta, execução versionada e rotinas no Painel.
+## Requirements
+### Requirement: Gatilho do SOP
+`Sop.gatilho` SHALL aceitar lista de `fase:<Fase>`, `regra:<id ou prefixo>`, `evento:CAMPANHA_NOVA` e `rotina:DIARIA|SEMANAL|MENSAL`. SOP é recomendação e NÃO SHALL bloquear mudança de fase.
+
+#### Scenario: Item da Fila com SOP
+- **WHEN** existe item aberto `teste.semTracao` e um SOP com `regra:teste.semTracao`
+- **THEN** o item na Fila mostra o link para esse SOP na ficha da oferta
+
+### Requirement: Passo com campo vinculado
+Passo com `campoVinculado` SHALL mostrar o valor atual da oferta e gravar nele pela rota de edição existente; o passo conta como concluído quando o campo está preenchido. Passo sem campo SHALL ser checkbox manual com observação opcional.
+
+#### Scenario: Gravar CPC pelo SOP
+- **WHEN** o operador grava o CPC médio no passo do SOP 2
+- **THEN** `OfertaDecisao.cpcMedioEsperado` é atualizado e o passo fica concluído
+
+### Requirement: Execução ligada à oferta e à versão
+`ExecucaoSop` SHALL guardar `ofertaDecisaoId`/`produtoId`/`campanhaId`, a versão do SOP seguida e observações por passo.
+
+#### Scenario: SOP revisado depois
+- **WHEN** o SOP passa de 2.0.0 para 2.1.0 após uma execução
+- **THEN** a execução antiga continua mostrando v2.0.0
+
+### Requirement: Rotinas no Painel
+SOP com gatilho `rotina:` SHALL aparecer no Painel como vencido quando não há execução concluída desde o início do dia (DIARIA), da semana (SEMANAL, segunda) ou do mês (MENSAL), em UTC.
+
+#### Scenario: Rotina semanal
+- **WHEN** a última execução concluída da rotina semanal foi na semana anterior
+- **THEN** o Painel marca a rotina como vencida
