@@ -4,6 +4,13 @@ import { db } from "@/lib/db"
 import { campanhaUpdateSchema, decimalNum } from "@/lib/afiliados"
 import { recomputeProdutoRollups } from "@/lib/afiliados/rollups"
 import { avaliarRitmoEntrega } from "@/lib/afiliados/regras/mensuracao-escala"
+import {
+  aplicarSincronizacaoProduto,
+  ReativacaoBloqueadaError,
+  sincronizarProdutoAposExclusao,
+  validarMudancaCampanha,
+  type DecisaoSincronizacao,
+} from "@/lib/afiliados/pausa-produto"
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -69,6 +76,13 @@ export async function PATCH(req: Request, { params }: Params) {
       }
     }
 
+    // Ciclo produto ↔ campanhas: reativar campanha de oferta pausada manualmente é bloqueado;
+    // a última campanha saindo do ar pausa o produto (AUTOMATICA).
+    let sincronizacao: DecisaoSincronizacao = { acao: "nenhuma" }
+    if (body.status !== undefined && body.status !== existing.status) {
+      sincronizacao = await validarMudancaCampanha(db, id, body.status)
+    }
+
     const updated = await db.campanha.update({
       where: { id },
       data: {
@@ -102,6 +116,7 @@ export async function PATCH(req: Request, { params }: Params) {
           motivo: body.motivoEncerramento ?? null,
         },
       })
+      await aplicarSincronizacaoProduto(db, existing.produtoId, sincronizacao)
     }
 
     return NextResponse.json(serialize(updated))
@@ -109,6 +124,9 @@ export async function PATCH(req: Request, { params }: Params) {
     const err = e as { name?: string; errors?: { message?: string }[]; message?: string }
     if (err.name === "ZodError") {
       return NextResponse.json({ error: err.errors?.[0]?.message || "Dados inválidos" }, { status: 422 })
+    }
+    if (e instanceof ReativacaoBloqueadaError) {
+      return NextResponse.json({ error: e.message }, { status: 422 })
     }
     return NextResponse.json({ error: err.message ?? "Erro ao atualizar campanha" }, { status: 400 })
   }
@@ -124,5 +142,6 @@ export async function DELETE(_: Request, { params }: Params) {
 
   await db.campanha.delete({ where: { id } })
   await recomputeProdutoRollups(db, existing.produtoId)
+  await sincronizarProdutoAposExclusao(db, existing.produtoId)
   return NextResponse.json({ ok: true })
 }

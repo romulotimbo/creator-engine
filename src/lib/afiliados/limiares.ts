@@ -24,6 +24,16 @@ export const LIMIAR_SCHEMAS = {
   "escala.roiMinimoFolga": z.number(),
   // Ticket 10: corte de continuidade mensal, binário, sem zona intermediária.
   "escala.roiMinimoMensal": z.number(),
+  // afiliados-visao-gerencial: ROI projetado no Painel (nunca alimenta regra).
+  "afiliados.taxaAprovacaoPadrao": z.number().min(0).max(1),
+  "afiliados.taxaAprovacaoAmostraMin": z.number().int().min(1),
+  // Critério do SOP 1 (escolha de produtos) — o SOP exibe, não copia.
+  "afiliados.comissaoMinimaUsd": z.number(),
+  // Regra teste.semTracao + SOP 5 (destravar campanha).
+  "teste.semTracao.horasMinimas": z.number(),
+  "teste.semTracao.cliquesMin": z.number(),
+  "teste.semTracao.incrementoPct": z.tuple([z.number(), z.number()]),
+  "teste.cpaInicialPctComissao": z.tuple([z.number(), z.number()]),
 } as const
 
 export type LimiarKey = keyof typeof LIMIAR_SCHEMAS
@@ -41,6 +51,34 @@ export const LIMIAR_DEFAULTS: { [K in LimiarKey]: LimiarValue<K> } = {
   "escala.volumeMinimoVendas": 5,
   "escala.roiMinimoFolga": 0.3,
   "escala.roiMinimoMensal": 0.15,
+  "afiliados.taxaAprovacaoPadrao": 0.8,
+  "afiliados.taxaAprovacaoAmostraMin": 20,
+  "afiliados.comissaoMinimaUsd": 50,
+  "teste.semTracao.horasMinimas": 48,
+  "teste.semTracao.cliquesMin": 5,
+  "teste.semTracao.incrementoPct": [5, 10],
+  "teste.cpaInicialPctComissao": [50, 70],
+}
+
+/** Descrição curta exibida em Configuração → Limiares. */
+export const LIMIAR_DESCRICOES: { [K in LimiarKey]: string } = {
+  "teste.pisoVolumeBuscaMensal": "Volume mínimo de busca mensal para a oferta entrar em teste",
+  "radar.pisoMagnitudePct": "Magnitude mínima (%) da curva ascendente no Radar",
+  "segmento.volumeMinimoConversoes": "Conversões mínimas por segmento para sugerir ajuste de lance",
+  "segmento.diferencaCpaMinimaPct": "Diferença mínima de CPA (%) entre segmentos para sugerir ajuste",
+  "folego.tetoInicialUsd": "Teto de fôlego do reteste sem caixa formado (USD)",
+  "folego.tetoCaixaFormadoUsd": "Teto de fôlego do reteste com caixa formado (USD)",
+  "conversaoOffline.ativoPorFase": "Upload de conversão offline ativo por fase da campanha",
+  "escala.volumeMinimoVendas": "Vendas aprovadas mínimas para o gatilho de escala",
+  "escala.roiMinimoFolga": "ROI mínimo (fração) para o gatilho de escala",
+  "escala.roiMinimoMensal": "ROI mínimo mensal (fração) para continuar escalando",
+  "afiliados.taxaAprovacaoPadrao": "Taxa de aprovação usada no ROI projetado quando não há histórico suficiente",
+  "afiliados.taxaAprovacaoAmostraMin": "Vendas resolvidas (90d) mínimas para usar a taxa histórica da plataforma",
+  "afiliados.comissaoMinimaUsd": "Comissão mínima (USD) para escolher produto a testar (SOP 1)",
+  "teste.semTracao.horasMinimas": "Horas desde o início da campanha antes de avaliar falta de tração",
+  "teste.semTracao.cliquesMin": "Cliques mínimos nos últimos 2 dias para considerar que a campanha tem tração",
+  "teste.semTracao.incrementoPct": "Faixa de incremento (%) de CPA/orçamento a cada 24h ao destravar",
+  "teste.cpaInicialPctComissao": "Faixa do CPA desejado inicial como % da comissão",
 }
 
 function readOverride<K extends LimiarKey>(

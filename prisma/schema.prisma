@@ -583,6 +583,10 @@ model Sop {
   versao    String       @default("1.0.0")
   status    StatusSop    @default(RASCUNHO)
   descricao String?      @db.Text
+  /// Momento do ciclo em que o SOP é recomendado (afiliados-visao-gerencial):
+  /// `fase:<FaseOferta>` (ao entrar na fase), `regra:<id ou prefixo da regra da Fila>`,
+  /// `evento:CAMPANHA_NOVA`, `rotina:DIARIA|SEMANAL|MENSAL`. Nulo = sem gatilho.
+  gatilho   String?
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
@@ -592,6 +596,7 @@ model Sop {
 }
 
 enum CategoriaSop {
+  AFILIADOS
   ONBOARDING
   ANTI_BAN
   ESCALADA
@@ -614,6 +619,9 @@ model SopPasso {
   titulo     String
   descricao  String? @db.Text
   ferramenta String? // ferramenta vinculada ao passo
+  /// Campo da oferta que conclui o passo ao ser preenchido (ex.: `oferta.cpcMedioEsperado`,
+  /// `produto.cpaAlvoBreakeven`). Nulo = checkbox manual. Ver src/lib/sops/campos.ts.
+  campoVinculado String?
 }
 
 model SopHistorico {
@@ -630,10 +638,19 @@ model ExecucaoSop {
   sopId            String
   sop              Sop       @relation(fields: [sopId], references: [id], onDelete: Cascade)
   personaUsada     String? // slug da persona
+  ofertaDecisaoId  String? // alvo afiliados: oferta (referência solta, sem FK)
+  produtoId        String? // alvo afiliados: produto sem oferta do Radar (referência solta)
+  campanhaId       String? // alvo afiliados: campanha (referência solta)
+  versaoSop        String? // versão do SOP seguida nesta execução
+  observacoes      Json? // { [passoId]: string } — nota do operador por passo
   status           String    @default("em_andamento") // em_andamento, concluida
   passosConcluidos Json? // ids dos passos marcados
   iniciadaEm       DateTime  @default(now())
   concluidaEm      DateTime?
+
+  @@index([ofertaDecisaoId])
+  @@index([produtoId])
+  @@index([campanhaId])
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -837,6 +854,9 @@ model ProdutoAfiliado {
   linkCheckout     String?              @db.Text
   linkLanding      String?              @db.Text
   status           StatusProdutoAfiliado @default(ATIVO)
+  /// Quem pausou o produto (afiliados-visao-gerencial). AUTOMATICA = a última
+  /// campanha no ar saiu do ar; reativar uma campanha destrava só essa pausa.
+  pausaOrigem      OrigemPausa?
   observacoes      String?              @db.Text
   ofertaDecisaoId  String?
   ofertaDecisao    OfertaDecisao?       @relation(fields: [ofertaDecisaoId], references: [id], onDelete: SetNull)
@@ -871,10 +891,31 @@ model ProdutoAfiliado {
   roiReal                   Decimal?             @db.Decimal(10, 4)
   cpaReal                   Decimal?             @db.Decimal(10, 2)
 
-  contas    ContaTrafegoProduto[]
-  vendas    VendaAfiliado[]
-  campanhas Campanha[]
-  termos    Termo[]
+  contas     ContaTrafegoProduto[]
+  vendas     VendaAfiliado[]
+  campanhas  Campanha[]
+  termos     Termo[]
+  statusLogs ProdutoStatusLog[]
+}
+
+enum OrigemPausa {
+  MANUAL
+  AUTOMATICA
+}
+
+/// Histórico de status do ProdutoAfiliado — distingue mudança manual da
+/// automática (última campanha saiu do ar / campanha reativada).
+model ProdutoStatusLog {
+  id             String                 @id @default(cuid())
+  produtoId      String
+  produto        ProdutoAfiliado        @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+  statusAnterior StatusProdutoAfiliado?
+  statusNovo     StatusProdutoAfiliado
+  origem         OrigemPausa
+  motivo         String?
+  data           DateTime               @default(now())
+
+  @@index([produtoId, data])
 }
 
 enum PlataformaAfiliado {
@@ -1280,6 +1321,7 @@ enum TipoBridge {
   QUIZ
   REVIEW
   DIRECT_LINK
+  POPUP_COOKIE
   OUTRO
 }
 

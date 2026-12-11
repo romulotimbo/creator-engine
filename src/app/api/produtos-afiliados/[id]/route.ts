@@ -4,7 +4,7 @@ import { db } from "@/lib/db"
 import { produtoUpdateSchema, decimalNum } from "@/lib/afiliados"
 import { calcularCpaAlvoBreakeven, serializeProdutoOperacional } from "@/lib/afiliados/produto"
 import { assertBudgetGuardrails } from "@/lib/afiliados/orcamento"
-import { cascatearPausaProduto, deveCascatearPausaProduto } from "@/lib/afiliados/pausa-produto"
+import { cascatearPausaProduto, deveCascatearPausaProduto, registrarStatusProduto } from "@/lib/afiliados/pausa-produto"
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -77,6 +77,10 @@ export async function PUT(req: Request, { params }: Params) {
           ...(body.linkCheckout !== undefined ? { linkCheckout: body.linkCheckout || null } : {}),
           ...(body.linkLanding !== undefined ? { linkLanding: body.linkLanding || null } : {}),
           ...(body.status !== undefined ? { status: body.status } : {}),
+          // Mudança manual de status: pausa/arquivo vira MANUAL (bloqueia religar campanha); ATIVO limpa.
+          ...(body.status !== undefined && body.status !== existing.status
+            ? { pausaOrigem: body.status === "ATIVO" ? null : "MANUAL" }
+            : {}),
           ...(body.observacoes !== undefined ? { observacoes: body.observacoes || null } : {}),
           ...(body.conversionPoint !== undefined ? { conversionPoint: body.conversionPoint } : {}),
           ...(body.tipoProduto !== undefined ? { tipoProduto: body.tipoProduto } : {}),
@@ -95,6 +99,14 @@ export async function PUT(req: Request, { params }: Params) {
           cpaAlvoManual: manualFlag,
         },
       })
+      if (body.status !== undefined && body.status !== existing.status) {
+        await registrarStatusProduto(tx, id, {
+          statusAnterior: existing.status,
+          statusNovo: body.status,
+          origem: "MANUAL",
+          atualizar: false,
+        })
+      }
       if (deveCascatearPausaProduto(body.status)) {
         await cascatearPausaProduto(
           tx,

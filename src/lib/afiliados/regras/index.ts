@@ -4,6 +4,7 @@ import { avaliarRegraReteste } from "./reteste"
 import { avaliarRegraEscala } from "./escala"
 import { avaliarMensuracaoMensal, avaliarRegraRitmoAjuste, avaliarRegraRecuo } from "./mensuracao-escala"
 import { avaliarRegraSegmento } from "./segmento"
+import { avaliarRegraSemTracao } from "./sem-tracao"
 
 /**
  * Dispatcher central — avalia todas as regras de decisão codificadas
@@ -14,6 +15,7 @@ import { avaliarRegraSegmento } from "./segmento"
  */
 export async function avaliarRegrasCampanha(client: PrismaClient, campanhaId: string): Promise<void> {
   await avaliarRegraTesteCampanha(client, campanhaId)
+  await avaliarRegraSemTracao(client, campanhaId)
   await avaliarRegraReteste(client, campanhaId)
   await avaliarRegraEscala(client, campanhaId)
   await avaliarMensuracaoMensal(client, campanhaId)
