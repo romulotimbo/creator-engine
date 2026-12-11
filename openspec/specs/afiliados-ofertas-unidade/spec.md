@@ -23,3 +23,10 @@ A UI SHALL tratar `OfertaDecisao` + seu `ProdutoAfiliado` + campanhas como uma O
 #### Scenario: Linha do tempo
 - **WHEN** a oferta teve uma pausa automática e um ajuste de CPA
 - **THEN** ambos aparecem no Histórico com data e origem
+
+### Requirement: Tabela de ofertas com busca, ordenação e colunas
+A lista `/afiliados/ofertas` SHALL permitir buscar por nome, rede, vertical ou geo; ordenar por qualquer coluna (clique alterna crescente/decrescente, vazios sempre no fim); e escolher as colunas visíveis entre os campos do Radar e da operação. A escolha de colunas SHALL ser guardada no navegador por grupo, com padrão diferente por grupo e opção de restaurar o padrão.
+
+#### Scenario: Ocultar coluna
+- **WHEN** o operador desmarca "Score" no grupo Todas e recarrega a página
+- **THEN** a coluna continua oculta no grupo Todas e o grupo Garimpo & Análise mantém seu padrão

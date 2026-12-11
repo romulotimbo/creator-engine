@@ -42,6 +42,17 @@ export type LinhaOferta = {
   cpcMedioEsperado: number | null
   volumeBuscaMensal: number | null
   nextReviewAt: string | null
+  plataformas: string[]
+  vertical: string | null
+  geoPrioritario: string | null
+  tendenciaTrafego30d: number | null
+  statusTendencia: string | null
+  epcRede: number | null
+  brandBiddingPermitido: boolean | null
+  completudeDados: string | null
+  cpaAlvoBreakeven: number | null
+  budgetTesteAlocado: number | null
+  criadaEm: string
   // Operação
   produtoStatus: string | null
   pausaOrigem: string | null
@@ -70,6 +81,10 @@ export async function carregarOfertas(client: PrismaClient): Promise<LinhaOferta
     roiReal: true,
     nextReviewAt: true,
     comissaoValor: true,
+    plataformaAfil: true,
+    cpaAlvoBreakeven: true,
+    budgetTesteAlocado: true,
+    createdAt: true,
     campanhas: { select: { id: true, status: true, gastoTotalAcumulado: true, receitaConfirmadaAcumulada: true } },
   } as const
 
@@ -84,6 +99,17 @@ export async function carregarOfertas(client: PrismaClient): Promise<LinhaOferta
         cpcMedioEsperado: true,
         volumeBuscaMensal: true,
         nextReviewAt: true,
+        plataformas: true,
+        vertical: true,
+        geoPrioritario: true,
+        tendenciaTrafego30d: true,
+        statusTendencia: true,
+        epcRede: true,
+        brandBiddingPermitido: true,
+        completudeDados: true,
+        cpaAlvoBreakeven: true,
+        budgetTesteAlocado: true,
+        createdAt: true,
         produtosGerados: { select: produtoSelect },
       },
     }),
@@ -144,6 +170,17 @@ export async function carregarOfertas(client: PrismaClient): Promise<LinhaOferta
         cpcMedioEsperado: num(o.cpcMedioEsperado),
         volumeBuscaMensal: o.volumeBuscaMensal,
         nextReviewAt: (o.nextReviewAt ?? produto?.nextReviewAt)?.toISOString() ?? null,
+        plataformas: o.plataformas.length ? o.plataformas : produto ? [produto.plataformaAfil] : [],
+        vertical: o.vertical,
+        geoPrioritario: o.geoPrioritario,
+        tendenciaTrafego30d: num(o.tendenciaTrafego30d),
+        statusTendencia: o.statusTendencia,
+        epcRede: num(o.epcRede),
+        brandBiddingPermitido: o.brandBiddingPermitido,
+        completudeDados: o.completudeDados,
+        cpaAlvoBreakeven: num(produto?.cpaAlvoBreakeven) ?? num(o.cpaAlvoBreakeven),
+        budgetTesteAlocado: num(produto?.budgetTesteAlocado) ?? num(o.budgetTesteAlocado),
+        criadaEm: o.createdAt.toISOString(),
         ...operacao(produto, o.id),
       }
     }),
@@ -159,6 +196,17 @@ export async function carregarOfertas(client: PrismaClient): Promise<LinhaOferta
       cpcMedioEsperado: null,
       volumeBuscaMensal: null,
       nextReviewAt: p.nextReviewAt?.toISOString() ?? null,
+      plataformas: [p.plataformaAfil],
+      vertical: null,
+      geoPrioritario: null,
+      tendenciaTrafego30d: null,
+      statusTendencia: null,
+      epcRede: null,
+      brandBiddingPermitido: null,
+      completudeDados: null,
+      cpaAlvoBreakeven: num(p.cpaAlvoBreakeven),
+      budgetTesteAlocado: num(p.budgetTesteAlocado),
+      criadaEm: p.createdAt.toISOString(),
       ...operacao(p, null),
     })),
   ]
