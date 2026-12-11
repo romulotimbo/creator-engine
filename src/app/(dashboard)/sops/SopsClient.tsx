@@ -5,20 +5,21 @@ import {
   CATEGORIA_SOP_LABELS, STATUS_SOP_LABELS, STATUS_SOP_COLORS, formatDate,
 } from "@/lib/utils"
 import { apiUrl } from "@/lib/api-url"
+import { CAMPOS_VINCULAVEIS } from "@/lib/sops/campos"
 import {
   Button, Input, Textarea, Select, Field, Modal, ModalHeader, FormError, FormActions, Surface, EmptyState,
 } from "@/components/ui/primitives"
 
-type Passo = { id?: string; titulo: string; descricao: string | null; ferramenta: string | null }
+type Passo = { id?: string; titulo: string; descricao: string | null; ferramenta: string | null; campoVinculado?: string | null }
 type Hist = { versao: string; mudanca: string; data: string }
 type Sop = {
   id: string; titulo: string; categoria: string; versao: string; status: string
-  descricao: string | null; execucoes: number; passos: Passo[]; historico: Hist[]
+  descricao: string | null; gatilho?: string | null; execucoes: number; passos: Passo[]; historico: Hist[]
 }
 type Persona = { slug: string }
 
 function emptyForm(): Sop {
-  return { id: "", titulo: "", categoria: "ONBOARDING", versao: "1.0.0", status: "RASCUNHO", descricao: "", execucoes: 0, passos: [{ titulo: "", descricao: "", ferramenta: "" }], historico: [] }
+  return { id: "", titulo: "", categoria: "ONBOARDING", versao: "1.0.0", status: "RASCUNHO", descricao: "", gatilho: "", execucoes: 0, passos: [{ titulo: "", descricao: "", ferramenta: "" }], historico: [] }
 }
 
 export default function SopsClient({ initial, personas }: { initial: Sop[]; personas: Persona[] }) {
@@ -36,7 +37,7 @@ export default function SopsClient({ initial, personas }: { initial: Sop[]; pers
 
   function openNew() { setForm(emptyForm()); setMudanca(""); setError(null); setOpen(true) }
   function openEdit(s: Sop) {
-    setForm({ ...s, descricao: s.descricao || "", passos: s.passos.length ? s.passos.map((p) => ({ ...p })) : [{ titulo: "", descricao: "", ferramenta: "" }] })
+    setForm({ ...s, descricao: s.descricao || "", gatilho: s.gatilho || "", passos: s.passos.length ? s.passos.map((p) => ({ ...p })) : [{ titulo: "", descricao: "", ferramenta: "" }] })
     setMudanca(""); setError(null); setOpen(true)
   }
   function set<K extends keyof Sop>(k: K, v: Sop[K]) { setForm((s) => ({ ...s, [k]: v })) }
@@ -53,8 +54,8 @@ export default function SopsClient({ initial, personas }: { initial: Sop[]; pers
     e.preventDefault()
     setError(null); setSaving(true)
     try {
-      const passos = form.passos.filter((p) => p.titulo.trim()).map((p) => ({ titulo: p.titulo, descricao: p.descricao || null, ferramenta: p.ferramenta || null }))
-      const payload: any = { titulo: form.titulo, categoria: form.categoria, versao: form.versao, status: form.status, descricao: form.descricao || null, passos }
+      const passos = form.passos.filter((p) => p.titulo.trim()).map((p) => ({ titulo: p.titulo, descricao: p.descricao || null, ferramenta: p.ferramenta || null, campoVinculado: p.campoVinculado || null }))
+      const payload: any = { titulo: form.titulo, categoria: form.categoria, versao: form.versao, status: form.status, descricao: form.descricao || null, gatilho: form.gatilho || null, passos }
       if (editing && mudanca.trim()) payload.mudanca = mudanca
       const res = await fetch(editing ? apiUrl(`/api/sops/${form.id}`) : apiUrl("/api/sops"), {
         method: editing ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
@@ -98,7 +99,8 @@ export default function SopsClient({ initial, personas }: { initial: Sop[]; pers
                   <span style={{ padding: "2px 8px", background: sc + "20", color: sc, borderRadius: 20, fontSize: 11, fontWeight: 600 }}>{STATUS_SOP_LABELS[s.status]} · v{s.versao}</span>
                 </div>
                 <p style={{ color: "var(--foreground)", fontSize: 15, fontWeight: 600, marginBottom: 6 }}>{s.titulo}</p>
-                <p style={{ color: "var(--faint)", fontSize: 12, marginBottom: 12 }}>{s.passos.length} passo(s) · {s.execucoes} execução(ões)</p>
+                <p style={{ color: "var(--faint)", fontSize: 12, marginBottom: s.gatilho ? 4 : 12 }}>{s.passos.length} passo(s) · {s.execucoes} execução(ões)</p>
+                {s.gatilho && <p style={{ color: "var(--muted-foreground)", fontSize: 11, marginBottom: 12 }}>⚡ {s.gatilho}</p>}
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <Button onClick={() => setExec(s)} disabled={s.passos.length === 0} fullWidth style={{ flex: 1, minWidth: 80 }}>Executar</Button>
                   <Button variant="ghost" onClick={() => openEdit(s)}>Editar</Button>
@@ -138,6 +140,14 @@ export default function SopsClient({ initial, personas }: { initial: Sop[]; pers
             <Textarea style={{ minHeight: 48, resize: "vertical" }} value={form.descricao ?? ""} onChange={(e) => set("descricao", e.target.value)} />
           </Field>
 
+          <Field label="Gatilho (afiliados) — quando o SOP é recomendado">
+            <Input
+              value={form.gatilho ?? ""}
+              onChange={(e) => set("gatilho", e.target.value)}
+              placeholder="ex.: fase:ANALISE · regra:teste.semTracao · evento:CAMPANHA_NOVA · rotina:SEMANAL (vírgula separa)"
+            />
+          </Field>
+
           <div style={{ marginBottom: 12 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
               <span className="ce-label">Passos</span>
@@ -153,9 +163,13 @@ export default function SopsClient({ initial, personas }: { initial: Sop[]; pers
                   <Button type="button" variant="danger" onClick={() => set("passos", form.passos.filter((_, idx) => idx !== i))}>✕</Button>
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 8 }}>
-                  <Input value={p.descricao ?? ""} onChange={(e) => updPasso(i, { descricao: e.target.value })} placeholder="descrição (opcional)" />
+                  <Input value={p.descricao ?? ""} onChange={(e) => updPasso(i, { descricao: e.target.value })} placeholder="descrição (opcional) — {{limiar:chave}} mostra o valor vigente" />
                   <Input value={p.ferramenta ?? ""} onChange={(e) => updPasso(i, { ferramenta: e.target.value })} placeholder="ferramenta (opcional)" />
                 </div>
+                <Select style={{ marginTop: 8 }} value={p.campoVinculado ?? ""} onChange={(e) => updPasso(i, { campoVinculado: e.target.value || null })}>
+                  <option value="">checkbox manual (sem campo vinculado)</option>
+                  {Object.entries(CAMPOS_VINCULAVEIS).map(([k, c]) => <option key={k} value={k}>conclui ao preencher: {c.label}</option>)}
+                </Select>
               </Surface>
             ))}
           </div>

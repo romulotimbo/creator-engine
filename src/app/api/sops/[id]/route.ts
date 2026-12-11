@@ -9,14 +9,16 @@ const passoSchema = z.object({
   titulo: z.string().min(1),
   descricao: z.string().optional().nullable(),
   ferramenta: z.string().optional().nullable(),
+  campoVinculado: z.string().optional().nullable(),
 })
 
 const updateSchema = z.object({
   titulo: z.string().min(1).optional(),
-  categoria: z.enum(["ONBOARDING", "ANTI_BAN", "ESCALADA", "PRODUCAO", "GERACAO_IMAGEM", "MONETIZACAO"]).optional(),
+  categoria: z.enum(["ONBOARDING", "ANTI_BAN", "ESCALADA", "PRODUCAO", "GERACAO_IMAGEM", "MONETIZACAO", "AFILIADOS"]).optional(),
   versao: z.string().min(1).optional(),
   status: z.enum(["RASCUNHO", "ATIVO", "DEPRECIADO"]).optional(),
   descricao: z.string().optional().nullable(),
+  gatilho: z.string().optional().nullable(),
   passos: z.array(passoSchema).optional(),
   mudanca: z.string().optional().nullable(), // entrada de changelog opcional
 })
@@ -30,12 +32,13 @@ export async function PUT(req: Request, { params }: Params) {
     const { passos, mudanca, ...d } = updateSchema.parse(await req.json())
     const patch: any = { ...d }
     if (d.descricao !== undefined) patch.descricao = d.descricao || null
+    if (d.gatilho !== undefined) patch.gatilho = d.gatilho || null
 
     const updated = await db.$transaction(async (tx) => {
       await tx.sop.update({ where: { id }, data: patch })
       if (passos) {
         await tx.sopPasso.deleteMany({ where: { sopId: id } })
-        if (passos.length) await tx.sopPasso.createMany({ data: passos.map((p, i) => ({ sopId: id, ordem: i, titulo: p.titulo, descricao: p.descricao || null, ferramenta: p.ferramenta || null })) })
+        if (passos.length) await tx.sopPasso.createMany({ data: passos.map((p, i) => ({ sopId: id, ordem: i, titulo: p.titulo, descricao: p.descricao || null, ferramenta: p.ferramenta || null, campoVinculado: p.campoVinculado || null })) })
       }
       if (mudanca && d.versao) {
         await tx.sopHistorico.create({ data: { sopId: id, versao: d.versao, mudanca } })

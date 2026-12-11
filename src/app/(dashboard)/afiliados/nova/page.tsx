@@ -62,7 +62,7 @@ export default function NovaContaTrafegoPage() {
         title="Nova conta de tráfego"
         description="Hub operacional de anúncios + produtos afiliados"
         actions={
-          <Link href="/afiliados">
+          <Link href="/afiliados/configuracao">
             <Button variant="ghost">Cancelar</Button>
           </Link>
         }

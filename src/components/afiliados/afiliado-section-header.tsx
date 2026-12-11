@@ -26,7 +26,7 @@ export function AfiliadoSectionHeader({
     <header className="ce-page-header ce-animate-in">
       <div style={{ width: "100%" }}>
         <nav className="ce-persona-crumb" aria-label="Breadcrumb">
-          <Link href="/afiliados">Afiliados</Link>
+          <Link href="/afiliados">Afiliados</Link>{" / "}<Link href="/afiliados/configuracao">Configuração</Link>
           {" / "}
           <Link href={`/afiliados/${slug}`}>{slug}</Link>
           {title !== slug && (

@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/ui/primitives"
 import { AfiliadosMainNav } from "@/components/afiliados/afiliados-main-nav"
 import { STATUS_ITEM_FILA_TERMINAIS } from "@/lib/afiliados/fila"
 import FilaClient from "./FilaClient"
+import { sopParaRegra } from "@/lib/sops/gatilho"
 
 const PRIORIDADE_ORDEM: Record<string, number> = { ALTA: 0, MEDIA: 1, BAIXA: 2 }
 
@@ -16,13 +17,18 @@ export default async function FilaPage() {
   const campanhaIds = itens.filter((i) => i.tipoAlvo === "CAMPANHA").map((i) => i.alvoId)
   const ofertaIds = itens.filter((i) => i.tipoAlvo === "OFERTA").map((i) => i.alvoId)
 
-  const [campanhas, ofertas] = await Promise.all([
+  const [campanhas, ofertas, sops] = await Promise.all([
     db.campanha.findMany({
       where: { id: { in: campanhaIds } },
-      select: { id: true, nomeCampanhaGoogleAds: true, produto: { select: { nome: true } } },
+      select: { id: true, nomeCampanhaGoogleAds: true, produto: { select: { id: true, nome: true, ofertaDecisaoId: true } } },
     }),
     db.ofertaDecisao.findMany({ where: { id: { in: ofertaIds } }, select: { id: true, nome: true } }),
+    db.sop.findMany({ where: { gatilho: { not: null }, status: { not: "DEPRECIADO" } }, select: { titulo: true, gatilho: true } }),
   ])
+  // Ficha da oferta: id da OfertaDecisao ou, para produto sem Radar, id do produto.
+  const ofertaDoAlvo = new Map<string, string>()
+  for (const c of campanhas) ofertaDoAlvo.set(c.id, c.produto.ofertaDecisaoId ?? c.produto.id)
+  for (const o of ofertas) ofertaDoAlvo.set(o.id, o.id)
 
   const labelPorAlvo = new Map<string, string>()
   for (const c of campanhas) labelPorAlvo.set(c.id, `${c.nomeCampanhaGoogleAds} · ${c.produto.nome}`)
@@ -48,6 +54,11 @@ export default async function FilaPage() {
           status: i.status,
           evidencia: i.evidencia as Record<string, unknown> | null,
           createdAt: i.createdAt.toISOString(),
+          sop: (() => {
+            const sop = sopParaRegra(sops, i.regra)
+            const oferta = ofertaDoAlvo.get(i.alvoId)
+            return sop && oferta ? { titulo: sop.titulo, href: `/afiliados/ofertas/${oferta}?aba=sops` } : null
+          })(),
         }))}
       />
     </div>

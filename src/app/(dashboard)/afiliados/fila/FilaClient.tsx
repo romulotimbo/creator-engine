@@ -23,6 +23,8 @@ type Item = {
   status: string
   evidencia: Record<string, unknown> | null
   createdAt: string
+  /** SOP recomendado para a regra deste item (afiliados-visao-gerencial) — recomendação, nunca bloqueio. */
+  sop?: { titulo: string; href: string } | null
 }
 
 const PRIORIDADE_COR: Record<string, string> = {
@@ -114,6 +116,11 @@ export default function FilaClient({ itens }: { itens: Item[] }) {
                   <span style={{ fontSize: 11, color: "var(--muted-foreground)" }}>{formatDate(new Date(item.createdAt))}</span>
                 </div>
                 <p style={{ fontSize: 13, marginBottom: 4 }}>{item.resumo}</p>
+                {item.sop && (
+                  <p style={{ fontSize: 12, marginBottom: 4 }}>
+                    <Link href={item.sop.href} className="ce-link-accent">📋 SOP recomendado: {item.sop.titulo}</Link>
+                  </p>
+                )}
                 <Link
                   href={item.tipoAlvo === "CAMPANHA" ? `/afiliados/campanhas/${item.alvoId}` : "/afiliados/radar"}
                   className="ce-link-accent"

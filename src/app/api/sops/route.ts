@@ -7,14 +7,16 @@ const passoSchema = z.object({
   titulo: z.string().min(1),
   descricao: z.string().optional().nullable(),
   ferramenta: z.string().optional().nullable(),
+  campoVinculado: z.string().optional().nullable(),
 })
 
 const sopSchema = z.object({
   titulo: z.string().min(1, "Título obrigatório"),
-  categoria: z.enum(["ONBOARDING", "ANTI_BAN", "ESCALADA", "PRODUCAO", "GERACAO_IMAGEM", "MONETIZACAO"]),
+  categoria: z.enum(["ONBOARDING", "ANTI_BAN", "ESCALADA", "PRODUCAO", "GERACAO_IMAGEM", "MONETIZACAO", "AFILIADOS"]),
   versao: z.string().min(1).default("1.0.0"),
   status: z.enum(["RASCUNHO", "ATIVO", "DEPRECIADO"]).default("RASCUNHO"),
   descricao: z.string().optional().nullable(),
+  gatilho: z.string().optional().nullable(),
   passos: z.array(passoSchema).default([]),
 })
 
@@ -45,7 +47,8 @@ export async function POST(req: Request) {
       data: {
         titulo: d.titulo, categoria: d.categoria, versao: d.versao, status: d.status,
         descricao: d.descricao || null,
-        passos: passos.length ? { create: passos.map((p, i) => ({ ordem: i, titulo: p.titulo, descricao: p.descricao || null, ferramenta: p.ferramenta || null })) } : undefined,
+        gatilho: d.gatilho || null,
+        passos: passos.length ? { create: passos.map((p, i) => ({ ordem: i, titulo: p.titulo, descricao: p.descricao || null, ferramenta: p.ferramenta || null, campoVinculado: p.campoVinculado || null })) } : undefined,
         historico: { create: { versao: d.versao, mudanca: "Criação do SOP" } },
       },
       include: { passos: true },

@@ -296,7 +296,7 @@ export default function ProdutoFicha({ produto }: { produto: FichaProduto | null
         <h2 className="ce-ficha-section">Operação</h2>
         {produto?.ofertaDecisaoId && (
           <p style={{ fontSize: 14, marginTop: 0, marginBottom: "var(--space-md)" }}>
-            <Link href="/afiliados/radar">Oferta origem no Radar</Link>
+            <Link href={`/afiliados/ofertas/${produto.ofertaDecisaoId}`}>Ficha da oferta (fases, SOPs, histórico)</Link>
             {produto.scoreOrigem != null && ` · score origem ${produto.scoreOrigem.toFixed(1)}`}
           </p>
         )}

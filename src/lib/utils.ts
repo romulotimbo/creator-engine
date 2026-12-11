@@ -243,6 +243,7 @@ export const CATEGORIA_SOP_LABELS: Record<string, string> = {
   PRODUCAO: "Produção de Conteúdo",
   GERACAO_IMAGEM: "Geração de Imagem",
   MONETIZACAO: "Monetização",
+  AFILIADOS: "Afiliados (Google Ads)",
 }
 
 export const STATUS_SOP_LABELS: Record<string, string> = {
