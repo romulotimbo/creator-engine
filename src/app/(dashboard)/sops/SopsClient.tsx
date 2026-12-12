@@ -12,9 +12,11 @@ import {
 
 type Passo = { id?: string; titulo: string; descricao: string | null; ferramenta: string | null; campoVinculado?: string | null }
 type Hist = { versao: string; mudanca: string; data: string }
+type ExecPersona = { personaUsada: string; iniciadaEm: string }
 type Sop = {
   id: string; titulo: string; categoria: string; versao: string; status: string
   descricao: string | null; gatilho?: string | null; execucoes: number; passos: Passo[]; historico: Hist[]
+  execucoesPersona?: ExecPersona[]
 }
 type Persona = { slug: string }
 
@@ -100,7 +102,12 @@ export default function SopsClient({ initial, personas }: { initial: Sop[]; pers
                 </div>
                 <p style={{ color: "var(--foreground)", fontSize: 15, fontWeight: 600, marginBottom: 6 }}>{s.titulo}</p>
                 <p style={{ color: "var(--faint)", fontSize: 12, marginBottom: s.gatilho ? 4 : 12 }}>{s.passos.length} passo(s) · {s.execucoes} execução(ões)</p>
-                {s.gatilho && <p style={{ color: "var(--muted-foreground)", fontSize: 11, marginBottom: 12 }}>⚡ {s.gatilho}</p>}
+                {s.gatilho && <p style={{ color: "var(--muted-foreground)", fontSize: 11, marginBottom: s.execucoesPersona?.length ? 4 : 12 }}>⚡ {s.gatilho}</p>}
+                {s.execucoesPersona && s.execucoesPersona.length > 0 && (
+                  <p style={{ color: "var(--muted-foreground)", fontSize: 11, marginBottom: 12 }}>
+                    Persona registrada: {s.execucoesPersona.map((e) => `@${e.personaUsada}`).join(", ")}
+                  </p>
+                )}
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <Button onClick={() => setExec(s)} disabled={s.passos.length === 0} fullWidth style={{ flex: 1, minWidth: 80 }}>Executar</Button>
                   <Button variant="ghost" onClick={() => openEdit(s)}>Editar</Button>
@@ -206,7 +213,8 @@ export default function SopsClient({ initial, personas }: { initial: Sop[]; pers
 
 function ExecModal({ sop, personas, onClose, onDone }: { sop: Sop; personas: Persona[]; onClose: () => void; onDone: () => void }) {
   const [done, setDone] = useState<Record<string, boolean>>({})
-  const [slug, setSlug] = useState(personas[0]?.slug ?? "")
+  const afiliados = sop.categoria === "AFILIADOS"
+  const [slug, setSlug] = useState(afiliados ? "" : (personas[0]?.slug ?? ""))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const total = sop.passos.length
@@ -218,7 +226,7 @@ function ExecModal({ sop, personas, onClose, onDone }: { sop: Sop; personas: Per
     try {
       const res = await fetch(apiUrl(`/api/sops/${sop.id}/executar`), {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ personaUsada: slug || null, passosConcluidos: sop.passos.filter((p) => done[p.id!]).map((p) => p.id), concluida }),
+        body: JSON.stringify({ personaUsada: afiliados ? null : (slug || null), passosConcluidos: sop.passos.filter((p) => done[p.id!]).map((p) => p.id), concluida }),
       })
       if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(typeof b.error === "string" ? b.error : "Falha.") }
       onDone()
@@ -230,10 +238,12 @@ function ExecModal({ sop, personas, onClose, onDone }: { sop: Sop; personas: Per
       <ModalHeader title={`Executar: ${sop.titulo}`} onClose={onClose} />
 
       <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 16 }}>
-        <Select style={{ width: "auto" }} value={slug} onChange={(e) => setSlug(e.target.value)}>
-          <option value="">sem persona</option>
-          {personas.map((p) => <option key={p.slug} value={p.slug}>@{p.slug}</option>)}
-        </Select>
+        {!afiliados && (
+          <Select style={{ width: "auto" }} value={slug} onChange={(e) => setSlug(e.target.value)} aria-label="Persona">
+            <option value="">sem persona</option>
+            {personas.map((p) => <option key={p.slug} value={p.slug}>@{p.slug}</option>)}
+          </Select>
+        )}
         <div style={{ flex: 1 }}>
           <div className="ce-progress-track">
             <div className="ce-progress-fill" style={{ width: `${pct}%` }} data-complete={pct === 100 ? "true" : undefined} />

@@ -49,22 +49,22 @@ O sistema SHALL permitir CRUD de contas vinculadas a uma ContaTrafego (ex.: Brai
 - **THEN** o sistema NÃO lista contas vinculadas de ContaTrafego B
 
 ### Requirement: Entrada na navegação
-O sistema SHALL expor o módulo Afiliados na sidebar (ou navegação principal equivalente) com rota `/afiliados`, sem alterar o fluxo existente de Personas.
+O sistema SHALL expor o módulo Afiliados na sidebar com rota `/afiliados`, sem alterar o fluxo de Personas. Essa rota SHALL abrir o Painel.
 
 #### Scenario: Navegação sidebar
 - **WHEN** usuário autenticado visualiza a sidebar
-- **THEN** existe item que leva à lista de ContaTrafego em `/afiliados`
+- **THEN** existe item que leva ao Painel em `/afiliados`
 
-### Requirement: Lista de contas é a view inicial do módulo
-Acessar o módulo Afiliados pela sidebar MUST abrir a lista de `ContaTrafego` em `/afiliados`, que continua sendo o hub de contas (CRUD, cards, link para `/afiliados/nova`). A aba correspondente no nav interno MUST ser a primeira à esquerda.
+### Requirement: Lista de contas em Configuração
+A lista de `ContaTrafego` (CRUD, cards e o fluxo de `/afiliados/nova`) SHALL viver em `/afiliados/configuracao`. Abrir `/afiliados` SHALL mostrar o Painel, não essa lista.
 
-#### Scenario: Sidebar abre a lista
-- **WHEN** o usuário autenticado clica em Afiliados na sidebar
-- **THEN** o sistema exibe a lista de ContaTrafego em `/afiliados`
+#### Scenario: Configuração mostra as contas
+- **WHEN** o operador abre `/afiliados/configuracao`
+- **THEN** o sistema exibe a lista de ContaTrafego e a aba Configuração está selecionada
 
-#### Scenario: Bookmark da raiz permanece contas
+#### Scenario: A raiz não é a lista de contas
 - **WHEN** o usuário abre diretamente `/afiliados`
-- **THEN** o sistema exibe a lista de contas (comportamento atual da rota, sem redirect)
+- **THEN** o sistema exibe o Painel
 
 ### Requirement: Identidade do Google Ads Customer ID
 O sistema SHALL persistir `ContaTrafego.googleAdsCustomerId` (opcional, string), usado como parte da chave de identidade `(googleAdsCustomerId, nomeCampanhaGoogleAds)` no casamento de linhas do envelope de ingestão (capability `afiliados-ingestao`).

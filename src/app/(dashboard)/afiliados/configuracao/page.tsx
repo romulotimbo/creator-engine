@@ -7,6 +7,7 @@ import {
 import { PageHeader, Button, EmptyState, Surface } from "@/components/ui/primitives"
 import { AfiliadosMainNav } from "@/components/afiliados/afiliados-main-nav"
 import { LimiaresClient } from "@/components/afiliados/limiares-client"
+import { ConfiguracaoCapital } from "@/components/afiliados/configuracao-capital"
 import { LIMIAR_DEFAULTS, LIMIAR_DESCRICOES, LIMIAR_SCHEMAS, type LimiarKey } from "@/lib/afiliados/limiares"
 
 export default async function AfiliadosConfiguracaoPage() {
@@ -41,6 +42,8 @@ export default async function AfiliadosConfiguracaoPage() {
       />
 
       <AfiliadosMainNav />
+
+      <ConfiguracaoCapital />
 
       <h2 style={{ fontSize: "var(--text-lg)", fontWeight: 700, marginBottom: "var(--space-sm)" }}>Contas de tráfego</h2>
 

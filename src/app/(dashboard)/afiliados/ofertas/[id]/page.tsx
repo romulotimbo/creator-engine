@@ -21,6 +21,8 @@ import { usd, pct, corRoi } from "@/components/afiliados/painel-format"
 import FilaClient from "../../fila/FilaClient"
 import SopsOfertaClient from "./SopsOfertaClient"
 import MudarFaseOferta from "./MudarFaseOferta"
+import { OfertaFichaBotao, OfertaFichaProvider, type ProdutoOperacao } from "./OfertaFichaAcoes"
+import type { OfertaFormData } from "@/components/afiliados/modal-oferta-form"
 
 export const dynamic = "force-dynamic"
 
@@ -38,6 +40,7 @@ type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: s
 
 const n = (v: { toString(): string } | number | null | undefined) => (v == null ? null : decimalNum(v))
 const dia = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "—")
+const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null)
 
 function Dado({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -113,7 +116,57 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
     decisoes: abertos.length,
   }
 
+  const ofertaForm: OfertaFormData | null = oferta
+    ? {
+        id: oferta.id,
+        nome: oferta.nome,
+        plataformas: oferta.plataformas,
+        vertical: oferta.vertical,
+        geoPrioritario: oferta.geoPrioritario,
+        comissaoValor: n(oferta.comissaoValor),
+        epcRede: n(oferta.epcRede),
+        refundPct: n(oferta.refundPct),
+        cvrRede: n(oferta.cvrRede),
+        cpcMinimo: n(oferta.cpcMinimo),
+        cpcMaximo: n(oferta.cpcMaximo),
+        cpcMedioEsperado: n(oferta.cpcMedioEsperado),
+        volumeBuscaMensal: oferta.volumeBuscaMensal,
+        brandBiddingPermitido: oferta.brandBiddingPermitido,
+        keywordsPrioritarias: oferta.keywordsPrioritarias,
+        statusDecisao: oferta.statusDecisao,
+        observacoes: oferta.observacoes,
+        networkId: oferta.networkId,
+        nextReviewAt: iso(oferta.nextReviewAt),
+        domainUsed: oferta.domainUsed,
+        termsVerifiedAt: iso(oferta.termsVerifiedAt),
+        discoverySource: oferta.discoverySource,
+        conversionPoint: oferta.conversionPoint,
+        tipoProduto: oferta.tipoProduto,
+        ltvEstimadoRebill: n(oferta.ltvEstimadoRebill),
+        saturacaoAfiliados: oferta.saturacaoAfiliados,
+        criterioPausa: oferta.criterioPausa,
+        criterioEscala: oferta.criterioEscala,
+      }
+    : null
+
+  const produtoOp: ProdutoOperacao | null = produto
+    ? {
+        id: produto.id,
+        status: produto.status,
+        comissaoValor: n(produto.comissaoValor),
+        budgetTesteAlocado: n(produto.budgetTesteAlocado),
+        cpaAlvoBreakeven: n(produto.cpaAlvoBreakeven),
+        dataInicioTeste: iso(produto.dataInicioTeste),
+        domainUsed: produto.domainUsed,
+        linkLanding: produto.linkLanding,
+        linkCheckout: produto.linkCheckout,
+        criterioPausa: produto.criterioPausa,
+        criterioEscala: produto.criterioEscala,
+      }
+    : null
+
   return (
+    <OfertaFichaProvider oferta={ofertaForm} produto={produtoOp}>
     <div>
       <PageHeader
         kicker={`Afiliados · Oferta${oferta ? "" : " (produto sem Radar)"}`}
@@ -121,14 +174,12 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
         description={`${FASE_OFERTA_LABELS[fase]}${produto ? ` · ${PLATAFORMA_AFILIADO_LABELS[produto.plataformaAfil] ?? produto.plataformaAfil}` : ""}`}
         actions={
           <>
+            {produto && <OfertaFichaBotao acao="operacao">Editar operação</OfertaFichaBotao>}
+            {produto && <OfertaFichaBotao acao="campanha" variant="primary">+ Campanha</OfertaFichaBotao>}
+            {oferta && <OfertaFichaBotao acao="radar">Editar radar</OfertaFichaBotao>}
             {produto && (
               <Link href={`/afiliados/produtos/${produto.id}`}>
-                <Button variant="ghost">Editar produto / + Campanha</Button>
-              </Link>
-            )}
-            {oferta && (
-              <Link href="/afiliados/radar">
-                <Button variant="ghost">Editar no Radar</Button>
+                <Button variant="ghost">Página do produto</Button>
               </Link>
             )}
           </>
@@ -171,7 +222,10 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-md)" }}>
           {oferta && (
             <Surface style={{ padding: "var(--space-md)" }}>
-              <p className="ce-kicker" style={{ marginBottom: 8 }}>Radar — por que testar</p>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, gap: 8 }}>
+                <p className="ce-kicker">Radar — por que testar</p>
+                <OfertaFichaBotao acao="radar">Editar</OfertaFichaBotao>
+              </div>
               <Grade>
                 <Dado label="Status no Radar">{STATUS_DECISAO_LABELS[oferta.statusDecisao]}</Dado>
                 <Dado label="Score">{oferta.scoreCalculado.toFixed(0)}</Dado>
@@ -206,7 +260,10 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
           )}
           {produto ? (
             <Surface style={{ padding: "var(--space-md)" }}>
-              <p className="ce-kicker" style={{ marginBottom: 8 }}>Operação</p>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, gap: 8 }}>
+                <p className="ce-kicker">Operação</p>
+                <OfertaFichaBotao acao="operacao">Editar</OfertaFichaBotao>
+              </div>
               <Grade>
                 <Dado label="Status do produto">{STATUS_PRODUTO_LABELS[produto.status]}</Dado>
                 <Dado label="Comissão">{usd(n(produto.comissaoValor))}</Dado>
@@ -231,7 +288,12 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
             </Surface>
           ) : (
             <EmptyState>
-              <p>Esta oferta ainda não virou produto. Quando aprovada, converta-a no Radar para criar o produto e as campanhas.</p>
+              <p>Esta oferta ainda não virou produto. Converta-a aqui para criar o produto e as campanhas.</p>
+              {oferta && oferta.statusDecisao !== "EM_EXECUCAO" && (
+                <div style={{ marginTop: 12 }}>
+                  <OfertaFichaBotao acao="go" variant="primary">Converter em produto</OfertaFichaBotao>
+                </div>
+              )}
             </EmptyState>
           )}
           {(oferta?.observacoes || produto?.observacoes) && (
@@ -400,6 +462,7 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
         />
       )}
     </div>
+    </OfertaFichaProvider>
   )
 }
 

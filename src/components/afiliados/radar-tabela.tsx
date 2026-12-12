@@ -135,6 +135,42 @@ function daysSince(iso?: string | null) {
   return Math.max(0, Math.floor((Date.now() - t) / 86400000))
 }
 
+const RADAR_NUMERIC = new Set(["score", "volume", "epc", "comissao", "refund", "t30", "cpc", "idade"])
+
+function valorRadar(o: RadarOfertaItem, col: string): number | string | null {
+  switch (col) {
+    case "nome": return o.nome || null
+    case "redes": return o.plataformas.length ? o.plataformas.join(", ") : null
+    case "completude": return o.completudeDados || null
+    case "score": return o.scoreCalculado
+    case "vertical": return o.vertical
+    case "geo": return o.geoPrioritario
+    case "volume": return o.volumeBuscaMensal
+    case "epc": return o.epcRede
+    case "comissao": return o.comissaoValor
+    case "refund": return o.refundPct
+    case "t30": return o.tendenciaTrafego30d
+    case "cpc": return o.cpcMedioEsperado
+    case "brand": return o.brandBiddingPermitido ? "sim" : "não"
+    case "revisao": return o.nextReviewAt ?? null
+    case "idade": return daysSince(o.createdAt)
+    case "saturacao": return o.saturacaoAfiliados ?? null
+    case "origem": return o.discoverySource ?? null
+    case "status": return o.statusDecisao
+    default: return null
+  }
+}
+
+function compararRadar(a: number | string | null, b: number | string | null, asc: boolean) {
+  const va = a == null || a === ""
+  const vb = b == null || b === ""
+  if (va && vb) return 0
+  if (va) return 1
+  if (vb) return -1
+  const cmp = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "pt-BR")
+  return asc ? cmp : -cmp
+}
+
 function formatReviewDate(iso?: string | null) {
   if (!iso) return "—"
   return new Date(iso).toLocaleDateString("pt-BR")
@@ -197,7 +233,7 @@ export function RadarTabela({
   const [verticalFilter, setVerticalFilter] = useState("ALL")
   const [origemFilter, setOrigemFilter] = useState("ALL")
   const [onlyReviewDue, setOnlyReviewDue] = useState(false)
-  const [sortBy, setSortBy] = useState<"score" | "epc" | "cpc" | "t30" | "comissao">("score")
+  const [sortBy, setSortBy] = useState("score")
   const [sortAsc, setSortAsc] = useState(false)
   const [cols, setCols] = useState<Record<ColId, boolean>>(defaultVisibility)
   const [showCols, setShowCols] = useState(false)
@@ -223,7 +259,10 @@ export function RadarTabela({
   const filtered = useMemo(() => {
     return ofertas
       .filter((o) => {
-        const matchSearch = o.nome.toLowerCase().includes(search.toLowerCase())
+        const q = search.trim().toLowerCase()
+        const matchSearch = !q || [o.nome, o.vertical, o.geoPrioritario, ...o.plataformas]
+          .filter((v): v is string => Boolean(v))
+          .some((v) => v.toLowerCase().includes(q))
         const matchStatus = statusFilter === "ALL" || o.statusDecisao === statusFilter
         const matchPlatform = platformFilter === "ALL" || o.plataformas.includes(platformFilter)
         const matchReview = !onlyReviewDue || isReviewDue(toReviewableOffer(o), today)
@@ -232,34 +271,14 @@ export function RadarTabela({
         const matchOrigem = origemFilter === "ALL" || o.discoverySource === origemFilter
         return matchSearch && matchStatus && matchPlatform && matchReview && matchCompletude && matchVertical && matchOrigem
       })
-      .sort((a, b) => {
-        let valA = 0
-        let valB = 0
-        if (sortBy === "score") {
-          valA = a.scoreCalculado
-          valB = b.scoreCalculado
-        } else if (sortBy === "epc") {
-          valA = a.epcRede ?? 0
-          valB = b.epcRede ?? 0
-        } else if (sortBy === "cpc") {
-          valA = a.cpcMedioEsperado ?? 0
-          valB = b.cpcMedioEsperado ?? 0
-        } else if (sortBy === "t30") {
-          valA = a.tendenciaTrafego30d ?? 0
-          valB = b.tendenciaTrafego30d ?? 0
-        } else if (sortBy === "comissao") {
-          valA = a.comissaoValor ?? 0
-          valB = b.comissaoValor ?? 0
-        }
-        return sortAsc ? valA - valB : valB - valA
-      })
+      .sort((a, b) => compararRadar(valorRadar(a, sortBy), valorRadar(b, sortBy), sortAsc))
   }, [ofertas, search, statusFilter, platformFilter, onlyReviewDue, completudeFilter, verticalFilter, origemFilter, sortBy, sortAsc, today])
 
-  function toggleSort(field: "score" | "epc" | "cpc" | "t30" | "comissao") {
+  function toggleSort(field: string) {
     if (sortBy === field) setSortAsc(!sortAsc)
     else {
       setSortBy(field)
-      setSortAsc(false)
+      setSortAsc(!RADAR_NUMERIC.has(field))
     }
   }
 
@@ -275,7 +294,7 @@ export function RadarTabela({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por nome da oferta..."
+              placeholder="Nome, rede, vertical ou geo"
               style={{ background: "none", border: "none", outline: "none", color: "var(--foreground)", fontSize: 13, width: "100%" }}
             />
           </div>
@@ -365,17 +384,37 @@ export function RadarTabela({
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textIndent: 0 }}>
         <thead>
           <tr style={{ borderBottom: "1px solid var(--border)", color: "var(--muted-foreground)", textAlign: "left" }}>
-            <th style={{ padding: "8px 12px" }}>Oferta</th>
-            <th style={{ padding: "8px 12px" }}>Redes</th>
-            {cols.completude && <th style={{ padding: "8px 12px" }}>Completude</th>}
+            <th style={{ padding: "8px 12px", cursor: "pointer" }} onClick={() => toggleSort("nome")}>
+              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>Oferta <ArrowUpDown size={12} /></div>
+            </th>
+            <th style={{ padding: "8px 12px", cursor: "pointer" }} onClick={() => toggleSort("redes")}>
+              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>Redes <ArrowUpDown size={12} /></div>
+            </th>
+            {cols.completude && (
+              <th style={{ padding: "8px 12px", cursor: "pointer" }} onClick={() => toggleSort("completude")}>
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>Completude <ArrowUpDown size={12} /></div>
+              </th>
+            )}
             {cols.score && (
               <th style={{ padding: "8px 12px", cursor: "pointer" }} onClick={() => toggleSort("score")}>
                 <div style={{ display: "flex", alignItems: "center", gap: 4 }}>Score <ArrowUpDown size={12} /></div>
               </th>
             )}
-            {cols.vertical && <th style={{ padding: "8px 12px" }}>Vertical</th>}
-            {cols.geo && <th style={{ padding: "8px 12px" }}>Geo</th>}
-            {cols.volume && <th style={{ padding: "8px 12px" }}>Vol. buscas</th>}
+            {cols.vertical && (
+              <th style={{ padding: "8px 12px", cursor: "pointer" }} onClick={() => toggleSort("vertical")}>
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>Vertical <ArrowUpDown size={12} /></div>
+              </th>
+            )}
+            {cols.geo && (
+              <th style={{ padding: "8px 12px", cursor: "pointer" }} onClick={() => toggleSort("geo")}>
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>Geo <ArrowUpDown size={12} /></div>
+              </th>
+            )}
+            {cols.volume && (
+              <th style={{ padding: "8px 12px", cursor: "pointer" }} onClick={() => toggleSort("volume")}>
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>Vol. buscas <ArrowUpDown size={12} /></div>
+              </th>
+            )}
             {cols.epc && (
               <th style={{ padding: "8px 12px", cursor: "pointer" }} onClick={() => toggleSort("epc")}>
                 <div style={{ display: "flex", alignItems: "center", gap: 4 }}>EPC <ArrowUpDown size={12} /></div>
@@ -386,7 +425,11 @@ export function RadarTabela({
                 <div style={{ display: "flex", alignItems: "center", gap: 4 }}>Comissão <ArrowUpDown size={12} /></div>
               </th>
             )}
-            {cols.refund && <th style={{ padding: "8px 12px" }}>Refund</th>}
+            {cols.refund && (
+              <th style={{ padding: "8px 12px", cursor: "pointer" }} onClick={() => toggleSort("refund")}>
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>Refund <ArrowUpDown size={12} /></div>
+              </th>
+            )}
             {cols.t30 && (
               <th style={{ padding: "8px 12px", cursor: "pointer" }} onClick={() => toggleSort("t30")}>
                 <div style={{ display: "flex", alignItems: "center", gap: 4 }}>Tendência 30d <ArrowUpDown size={12} /></div>
@@ -397,12 +440,36 @@ export function RadarTabela({
                 <div style={{ display: "flex", alignItems: "center", gap: 4 }}>CPC Ads <ArrowUpDown size={12} /></div>
               </th>
             )}
-            {cols.brand && <th style={{ padding: "8px 12px" }}>Brand</th>}
-            {cols.revisao && <th style={{ padding: "8px 12px" }}>Revisão</th>}
-            {cols.idade && <th style={{ padding: "8px 12px" }}>Idade</th>}
-            {cols.saturacao && <th style={{ padding: "8px 12px" }}>Saturação</th>}
-            {cols.origem && <th style={{ padding: "8px 12px" }}>Origem</th>}
-            {cols.status && <th style={{ padding: "8px 12px" }}>Status</th>}
+            {cols.brand && (
+              <th style={{ padding: "8px 12px", cursor: "pointer" }} onClick={() => toggleSort("brand")}>
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>Brand <ArrowUpDown size={12} /></div>
+              </th>
+            )}
+            {cols.revisao && (
+              <th style={{ padding: "8px 12px", cursor: "pointer" }} onClick={() => toggleSort("revisao")}>
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>Revisão <ArrowUpDown size={12} /></div>
+              </th>
+            )}
+            {cols.idade && (
+              <th style={{ padding: "8px 12px", cursor: "pointer" }} onClick={() => toggleSort("idade")}>
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>Idade <ArrowUpDown size={12} /></div>
+              </th>
+            )}
+            {cols.saturacao && (
+              <th style={{ padding: "8px 12px", cursor: "pointer" }} onClick={() => toggleSort("saturacao")}>
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>Saturação <ArrowUpDown size={12} /></div>
+              </th>
+            )}
+            {cols.origem && (
+              <th style={{ padding: "8px 12px", cursor: "pointer" }} onClick={() => toggleSort("origem")}>
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>Origem <ArrowUpDown size={12} /></div>
+              </th>
+            )}
+            {cols.status && (
+              <th style={{ padding: "8px 12px", cursor: "pointer" }} onClick={() => toggleSort("status")}>
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>Status <ArrowUpDown size={12} /></div>
+              </th>
+            )}
             <th style={{ padding: "8px 12px", textAlign: "right" }}>Ações</th>
           </tr>
         </thead>
@@ -437,7 +504,9 @@ export function RadarTabela({
                         {item.curvaAscendente.prioridade === "ALTA" ? "🔥" : "📈"}
                       </span>
                     )}
-                    {item.nome}
+                    <Link href={`/afiliados/ofertas/${item.id}`} style={{ color: "var(--primary)", textDecoration: "none" }}>
+                      {item.nome}
+                    </Link>
                   </div>
                 </td>
                 <td style={{ padding: "10px 12px" }}>

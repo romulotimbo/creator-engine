@@ -4,11 +4,15 @@
 SOPs ligados ao ciclo de afiliados: gatilho (fase, regra da Fila, evento, rotina), passo com campo vinculado à oferta, execução versionada e rotinas no Painel.
 ## Requirements
 ### Requirement: Gatilho do SOP
-`Sop.gatilho` SHALL aceitar lista de `fase:<Fase>`, `regra:<id ou prefixo>`, `evento:CAMPANHA_NOVA` e `rotina:DIARIA|SEMANAL|MENSAL`. SOP é recomendação e NÃO SHALL bloquear mudança de fase.
+`Sop.gatilho` SHALL aceitar lista separada por vírgula de `fase:<Fase>`, `regra:<id ou prefixo>`, `evento:CAMPANHA_NOVA` e `rotina:DIARIA|SEMANAL|MENSAL`. Para `regra:`, o prefixo mais longo que casar com a regra do item SHALL vencer. `evento:CAMPANHA_NOVA` SHALL recomendar só quando a fase é Aprovada ou Teste. SOP é recomendação e NÃO SHALL bloquear mudança de fase.
 
 #### Scenario: Item da Fila com SOP
 - **WHEN** existe item aberto `teste.semTracao` e um SOP com `regra:teste.semTracao`
 - **THEN** o item na Fila mostra o link para esse SOP na ficha da oferta
+
+#### Scenario: Campanha nova só recomenda em Aprovada ou Teste
+- **WHEN** a oferta está em Garimpo e o SOP tem `evento:CAMPANHA_NOVA`
+- **THEN** esse SOP não aparece como recomendado para a oferta
 
 ### Requirement: Passo com campo vinculado
 Passo com `campoVinculado` SHALL mostrar o valor atual da oferta e gravar nele pela rota de edição existente; o passo conta como concluído quando o campo está preenchido. Passo sem campo SHALL ser checkbox manual com observação opcional.

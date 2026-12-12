@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useMemo, useState } from "react"
+import { Fragment, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { apiUrl } from "@/lib/api-url"
@@ -69,9 +69,23 @@ export type CatalogoProduto = {
   _count?: { contas: number; vendas: number; campanhas: number }
 }
 
-type SortKey = "nome" | "roi" | "budget"
+const CAT_COL_KEY = "ce.catalogo.colunas"
+const CAT_COLS = [
+  { id: "rede", label: "Rede", numeric: false },
+  { id: "preco", label: "Preço", numeric: true },
+  { id: "comissao", label: "Comissão", numeric: true },
+  { id: "cpaAlvo", label: "CPA alvo", numeric: true },
+  { id: "cpaReal", label: "CPA real", numeric: true },
+  { id: "status", label: "Status", numeric: false },
+  { id: "roi", label: "ROI", numeric: true },
+  { id: "campanhas", label: "Campanhas", numeric: true },
+] as const
+type CatCol = (typeof CAT_COLS)[number]["id"]
+type SortKey = "nome" | CatCol
 
-const COLUMNS = ["Nome", "Rede", "Preço", "Comissão", "CPA alvo", "CPA real", "Status", "ROI", "Campanhas", "Ações"] as const
+function defaultCols(): Record<CatCol, boolean> {
+  return { rede: true, preco: true, comissao: true, cpaAlvo: true, cpaReal: true, status: true, roi: true, campanhas: true }
+}
 
 function qty(n: number, singular: string, plural: string) {
   return `${n} ${n === 1 ? singular : plural}`
@@ -109,11 +123,29 @@ function textOrMissing(v: string | null | undefined) {
   return v?.trim() ? v : "sem dado"
 }
 
-function cmpDescNullLast(a: number | null, b: number | null) {
-  if (a == null && b == null) return 0
-  if (a == null) return 1
-  if (b == null) return -1
-  return b - a
+function compararCatalogo(a: number | string | null, b: number | string | null, asc: boolean) {
+  const va = a == null || a === ""
+  const vb = b == null || b === ""
+  if (va && vb) return 0
+  if (va) return 1
+  if (vb) return -1
+  const cmp = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "pt-BR")
+  return asc ? cmp : -cmp
+}
+
+function valorCatalogo(p: CatalogoProduto, key: SortKey): number | string | null {
+  switch (key) {
+    case "nome": return p.nome
+    case "rede": return PLATAFORMA_AFILIADO_LABELS[p.plataformaAfil] || p.plataformaAfil
+    case "preco": return p.preco
+    case "comissao": return p.comissaoValor
+    case "cpaAlvo": return p.cpaAlvoBreakeven
+    case "cpaReal": return p.cpaReal
+    case "status": return STATUS_PRODUTO_LABELS[p.status] || p.status
+    case "roi": return p.roiReal
+    case "campanhas": return p.campanhas?.length ?? p._count?.campanhas ?? 0
+    default: return null
+  }
 }
 
 function deleteFailure(status: number, body: { error?: unknown }) {
@@ -134,10 +166,38 @@ export default function CatalogoProdutosClient({ produtos: initial }: { produtos
   const [statusFilter, setStatusFilter] = useState("")
   const [platFilter, setPlatFilter] = useState("")
   const [sortKey, setSortKey] = useState<SortKey>("nome")
+  const [sortAsc, setSortAsc] = useState(true)
+  const [cols, setCols] = useState<Record<CatCol, boolean>>(defaultCols)
+  const [showCols, setShowCols] = useState(false)
   const [removingId, setRemovingId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const filtersOn = query.trim() !== "" || statusFilter !== "" || platFilter !== "" || sortKey !== "nome"
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(CAT_COL_KEY)
+      if (!raw) return
+      const saved = JSON.parse(raw) as Partial<Record<CatCol, boolean>>
+      setCols({ ...defaultCols(), ...saved })
+    } catch { /* preferência inválida volta ao padrão */ }
+  }, [])
+
+  function toggleCol(id: CatCol) {
+    setCols((prev) => {
+      const next = { ...prev, [id]: !prev[id] }
+      localStorage.setItem(CAT_COL_KEY, JSON.stringify(next))
+      return next
+    })
+  }
+
+  function toggleSort(key: SortKey, numeric: boolean) {
+    if (sortKey === key) setSortAsc(!sortAsc)
+    else {
+      setSortKey(key)
+      setSortAsc(!numeric)
+    }
+  }
+
+  const filtersOn = query.trim() !== "" || statusFilter !== "" || platFilter !== ""
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -145,29 +205,27 @@ export default function CatalogoProdutosClient({ produtos: initial }: { produtos
       if (statusFilter && p.status !== statusFilter) return false
       if (platFilter && p.plataformaAfil !== platFilter) return false
       if (!q) return true
-      return p.nome.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q)
+      const rede = (PLATAFORMA_AFILIADO_LABELS[p.plataformaAfil] || p.plataformaAfil).toLowerCase()
+      const vertical = (p.ofertaDecisao?.vertical ?? "").toLowerCase()
+      return p.nome.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q) || rede.includes(q) || vertical.includes(q)
     })
-    return [...rows].sort((a, b) => {
-      if (sortKey === "roi") return cmpDescNullLast(a.roiReal, b.roiReal) || a.nome.localeCompare(b.nome, "pt-BR")
-      if (sortKey === "budget") return cmpDescNullLast(a.percentualBudgetConsumido, b.percentualBudgetConsumido) || a.nome.localeCompare(b.nome, "pt-BR")
-      return a.nome.localeCompare(b.nome, "pt-BR")
-    })
-  }, [initial, query, statusFilter, platFilter, sortKey])
+    return [...rows].sort((a, b) => compararCatalogo(valorCatalogo(a, sortKey), valorCatalogo(b, sortKey), sortAsc) || a.nome.localeCompare(b.nome, "pt-BR"))
+  }, [initial, query, statusFilter, platFilter, sortKey, sortAsc])
 
   const criteria = [
     query.trim() ? `busca “${query.trim()}”` : "",
     statusFilter ? `status ${STATUS_PRODUTO_LABELS[statusFilter] || statusFilter}` : "",
     platFilter ? `rede ${PLATAFORMA_AFILIADO_LABELS[platFilter] || platFilter}` : "",
-    sortKey === "roi" ? "ordenados por ROI" : "",
-    sortKey === "budget" ? "ordenados por budget consumido" : "",
+    sortKey !== "nome" ? `ordenados por ${sortKey}` : "",
   ].filter(Boolean).join(", ")
 
   function clearFilters() {
     setQuery("")
     setStatusFilter("")
     setPlatFilter("")
-    setSortKey("nome")
   }
+
+  const colCount = 2 + CAT_COLS.filter((c) => cols[c.id]).length
 
   async function remove(p: CatalogoProduto) {
     const n = campanhaCount(p)
@@ -222,7 +280,7 @@ export default function CatalogoProdutosClient({ produtos: initial }: { produtos
                 id="catalogo-busca"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Nome ou slug"
+                placeholder="Nome, slug, rede ou vertical"
               />
             </Field>
             <Field label="Status" htmlFor="catalogo-status">
@@ -237,13 +295,22 @@ export default function CatalogoProdutosClient({ produtos: initial }: { produtos
                 {Object.entries(PLATAFORMA_AFILIADO_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </Select>
             </Field>
-            <Field label="Ordenar" htmlFor="catalogo-ordem">
-              <Select id="catalogo-ordem" value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)}>
-                <option value="nome">Nome</option>
-                <option value="roi">ROI, maior primeiro</option>
-                <option value="budget">Budget consumido, maior primeiro</option>
-              </Select>
-            </Field>
+            <div style={{ position: "relative", alignSelf: "end" }}>
+              <Button type="button" variant="ghost" onClick={() => setShowCols((v) => !v)}>Colunas</Button>
+              {showCols && (
+                <div style={{ position: "absolute", right: 0, top: "110%", zIndex: 20, background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, padding: 8, minWidth: 180 }}>
+                  {CAT_COLS.map((c) => (
+                    <label key={c.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, padding: "4px 6px", cursor: "pointer" }}>
+                      <input type="checkbox" checked={cols[c.id]} onChange={() => toggleCol(c.id)} />
+                      {c.label}
+                    </label>
+                  ))}
+                  <Button type="button" variant="ghost" onClick={() => { const next = defaultCols(); setCols(next); localStorage.setItem(CAT_COL_KEY, JSON.stringify(next)) }} style={{ marginTop: 4 }}>
+                    Restaurar padrão
+                  </Button>
+                </div>
+              )}
+            </div>
             {filtersOn && (
               <Button type="button" variant="ghost" onClick={clearFilters}>Limpar</Button>
             )}
@@ -261,9 +328,11 @@ export default function CatalogoProdutosClient({ produtos: initial }: { produtos
                 <table aria-label="Catálogo de produtos">
                   <thead>
                     <tr style={{ borderBottom: "1px solid var(--border)" }}>
-                      {COLUMNS.map((h) => (
-                        <th key={h} scope="col" style={{ padding: "8px 12px", textAlign: "left", color: "var(--muted-foreground)", fontSize: 13, fontWeight: 600 }}>{h}</th>
+                      <th scope="col" onClick={() => toggleSort("nome", false)} style={{ padding: "8px 12px", textAlign: "left", color: "var(--muted-foreground)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Nome</th>
+                      {CAT_COLS.filter((c) => cols[c.id]).map((c) => (
+                        <th key={c.id} scope="col" onClick={() => toggleSort(c.id, c.numeric)} style={{ padding: "8px 12px", textAlign: "left", color: "var(--muted-foreground)", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>{c.label}</th>
                       ))}
+                      <th scope="col" style={{ padding: "8px 12px", textAlign: "left", color: "var(--muted-foreground)", fontSize: 13, fontWeight: 600 }}>Ações</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -275,22 +344,22 @@ export default function CatalogoProdutosClient({ produtos: initial }: { produtos
                         <Fragment key={p.id}>
                           <tr style={{ borderBottom: "1px solid var(--border)", background: rowBg }}>
                             <td className="ce-catalogo-sticky" style={{ padding: "10px 12px", background: rowBg, maxWidth: "16rem" }}>
-                              <div style={{ overflowWrap: "anywhere" }}>{p.nome}</div>
-                              <div style={{ fontSize: 13, color: "var(--muted-foreground)", marginTop: 2 }}>
-                                {p.ofertaDecisaoId ? (
-                                  <Link href="/afiliados/radar" style={{ color: "var(--primary)" }}>Radar: {p.ofertaDecisao?.nome || "origem"}</Link>
-                                ) : p.slug}
+                              <div style={{ overflowWrap: "anywhere" }}>
+                                <Link href={p.ofertaDecisaoId ? `/afiliados/ofertas/${p.ofertaDecisaoId}` : `/afiliados/produtos/${p.id}`} style={{ color: "var(--primary)" }}>
+                                  {p.nome}
+                                </Link>
                               </div>
+                              <div style={{ fontSize: 13, color: "var(--muted-foreground)", marginTop: 2 }}>{p.slug}</div>
                               {p.alertaOrcamentoEstourado && <Badge variant="warning" style={{ marginTop: 6 }}>Orçamento estourado</Badge>}
                             </td>
-                            <td style={{ padding: "10px 12px" }}>{PLATAFORMA_AFILIADO_LABELS[p.plataformaAfil] || p.plataformaAfil}</td>
-                            <td className="ce-catalogo-num" style={{ padding: "10px 12px" }}>{money(p.preco, p.moeda || "USD")}</td>
-                            <td className="ce-catalogo-num" style={{ padding: "10px 12px" }}>{comissaoText(p)}</td>
-                            <td className="ce-catalogo-num" style={{ padding: "10px 12px" }}>{money(p.cpaAlvoBreakeven, p.moeda || "USD")}</td>
-                            <td className="ce-catalogo-num" style={{ padding: "10px 12px" }}>{money(p.cpaReal, p.moeda || "USD")}</td>
-                            <td style={{ padding: "10px 12px" }}><Badge variant="outline">{STATUS_PRODUTO_LABELS[p.status] || p.status}</Badge></td>
-                            <td className="ce-catalogo-num" style={{ padding: "10px 12px" }}>{roiText(p.roiReal)}</td>
-                            <td style={{ padding: "10px 12px" }}>
+                            {cols.rede && <td style={{ padding: "10px 12px" }}>{PLATAFORMA_AFILIADO_LABELS[p.plataformaAfil] || p.plataformaAfil}</td>}
+                            {cols.preco && <td className="ce-catalogo-num" style={{ padding: "10px 12px" }}>{money(p.preco, p.moeda || "USD")}</td>}
+                            {cols.comissao && <td className="ce-catalogo-num" style={{ padding: "10px 12px" }}>{comissaoText(p)}</td>}
+                            {cols.cpaAlvo && <td className="ce-catalogo-num" style={{ padding: "10px 12px" }}>{money(p.cpaAlvoBreakeven, p.moeda || "USD")}</td>}
+                            {cols.cpaReal && <td className="ce-catalogo-num" style={{ padding: "10px 12px" }}>{money(p.cpaReal, p.moeda || "USD")}</td>}
+                            {cols.status && <td style={{ padding: "10px 12px" }}><Badge variant="outline">{STATUS_PRODUTO_LABELS[p.status] || p.status}</Badge></td>}
+                            {cols.roi && <td className="ce-catalogo-num" style={{ padding: "10px 12px" }}>{roiText(p.roiReal)}</td>}
+                            {cols.campanhas && <td style={{ padding: "10px 12px" }}>
                               <button
                                 type="button"
                                 aria-expanded={expandedOpen}
@@ -307,7 +376,7 @@ export default function CatalogoProdutosClient({ produtos: initial }: { produtos
                                   </Link>
                                 </div>
                               )}
-                            </td>
+                            </td>}
                             <td style={{ padding: "10px 12px", textAlign: "right" }}>
                               <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
                                 <Link href={`/afiliados/produtos/${p.id}`} className="ce-btn ce-btn-ghost" aria-label={`Editar ${p.nome}`}>Editar</Link>
@@ -324,7 +393,7 @@ export default function CatalogoProdutosClient({ produtos: initial }: { produtos
                           </tr>
                           {expandedOpen && (
                             <tr>
-                              <td colSpan={COLUMNS.length} id={`campanhas-${p.id}`} style={{ padding: "12px 16px 16px", background: "var(--surface-raised)", fontSize: 13 }}>
+                              <td colSpan={colCount} id={`campanhas-${p.id}`} style={{ padding: "12px 16px 16px", background: "var(--surface-raised)", fontSize: 13 }}>
                                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))", gap: 12, marginBottom: 12 }}>
                                   <div>Conversão: {p.conversionPoint ? CONVERSION_POINT_LABELS[p.conversionPoint] || p.conversionPoint : "sem dado"}</div>
                                   <div>Viabilidade: <Viabilidade campanhas={p.campanhas ?? []} /></div>

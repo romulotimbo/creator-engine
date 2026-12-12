@@ -111,11 +111,11 @@ O catálogo SHALL editar `ProdutoAfiliado.observacoes` no mesmo modal amplo de t
 - **THEN** o form não exibe o textarea de duas linhas de observações; a edição desse campo passa pelo modal amplo
 
 ### Requirement: Status de presença no catálogo, ortogonal ao estado de campanha
-`ProdutoAfiliado.status` SHALL representar presença no catálogo (`ATIVO`|`PAUSADO`|`ARQUIVADO`), não fase de teste — o grão de decisão keep/kill vive em `Campanha.status` (`TESTANDO`|`ESCALANDO`|`PAUSADO`|`ENCERRADO`). Pausar ou encerrar uma campanha NÃO SHALL alterar `ProdutoAfiliado.status`. A seta inversa (pausa/arquivo do produto ⇒ campanhas ativas pausadas) é o requisito “Pausa de produto cascateia campanhas ativas”. `ProdutoAfiliado.statusOperacional` permanece deprecated, sem drop de coluna, e NÃO SHALL alimentar leitura de capital, alerta ou viabilidade.
+`ProdutoAfiliado.status` SHALL representar presença no catálogo (`ATIVO`|`PAUSADO`|`ARQUIVADO`), não fase de teste — o grão de decisão keep/kill vive em `Campanha.status` (`TESTANDO`|`ESCALANDO`|`PAUSADO`|`ENCERRADO`). Pausar ou encerrar uma campanha NÃO SHALL alterar `ProdutoAfiliado.status` enquanto outra campanha do mesmo produto permanecer `TESTANDO` ou `ESCALANDO`. Quando a que sai é a última nesses dois status, o produto SHALL ir a `PAUSADO` com origem automática, conforme `afiliados-ciclo-status`. A seta inversa (pausa/arquivo do produto ⇒ campanhas ativas pausadas) é o requisito “Pausa de produto cascateia campanhas ativas”. `ProdutoAfiliado.statusOperacional` permanece deprecated, sem drop de coluna, e NÃO SHALL alimentar leitura de capital, alerta ou viabilidade.
 
-#### Scenario: Produto ativo com campanha pausada
-- **WHEN** um `ProdutoAfiliado` está `ATIVO` no catálogo e uma de suas campanhas está `PAUSADO`
-- **THEN** o produto continua listado como `ATIVO`; pausar uma campanha não altera `ProdutoAfiliado.status`
+#### Scenario: Produto ativo com outra campanha no ar
+- **WHEN** um `ProdutoAfiliado` está `ATIVO` e uma de duas campanhas `TESTANDO` passa a `PAUSADO`
+- **THEN** o produto continua `ATIVO`
 
 #### Scenario: Produto com múltiplas campanhas em fases diferentes
 - **WHEN** um produto tem uma campanha `TESTANDO` e outra `ESCALANDO`

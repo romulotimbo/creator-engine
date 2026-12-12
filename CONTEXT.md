@@ -17,15 +17,15 @@ Unidade de gestão das telas: `OfertaDecisao` + seu `ProdutoAfiliado` (1:1 na pr
 _Avoid_: confundir com a entidade `OfertaDecisao` (só a parte do Radar)
 
 **Fase da oferta**:
-Derivada, nunca gravada: Garimpo → Análise → Aprovada → Teste → Escala → Pausada → Encerrada (ou Descartada). Com produto, vem das campanhas (alguma ESCALANDO = Escala; TESTANDO = Teste) e do status do produto; sem produto, do `statusDecisao`.
+Derivada, nunca gravada (`faseDaOferta`). Com produto: ESCALANDO → Escala; senão TESTANDO → Teste; senão ARQUIVADO → Encerrada; senão PAUSADO → Pausada; senão ATIVO sem campanha → Aprovada; senão (já teve campanha, nenhuma no ar) → Pausada. Sem produto, segue `statusDecisao` (`EM_EXECUCAO` e `APROVADO_TESTE` → Aprovada).
 _Avoid_: criar status novo para manter em sincronia
 
 **Origem da pausa**:
-`ProdutoAfiliado.pausaOrigem`: `AUTOMATICA` (última campanha saiu do ar) ou `MANUAL` (operador). Reativar campanha de produto pausado automaticamente reativa o produto; pausado manualmente, a API recusa (422) até reativar a oferta.
+`ProdutoAfiliado.pausaOrigem`: `AUTOMATICA` (última campanha saiu do ar) ou `MANUAL` (operador). Reativar campanha só reativa o produto quando a origem é `AUTOMATICA`; origem `MANUAL`, nula ou produto `ARQUIVADO` responde 422. Voltar o produto a `ATIVO` zera `pausaOrigem` e não religa campanha.
 _Avoid_: reativar campanha para "religar" uma oferta pausada à mão
 
 **ROI projetado**:
-(Comissão APROVADA + PENDENTE × taxa de aprovação da plataforma) ÷ gasto, mostrado ao lado do ROI confirmado no Painel. Só leitura gerencial.
+`(comissão − gasto) ÷ gasto`, a mesma convenção do confirmado. No projetado a comissão é APROVADA + PENDENTE × taxa da plataforma; no confirmado, só APROVADA. Gasto zero não produz número. Só leitura gerencial.
 _Avoid_: usar em regra da Fila (decisão é pelo confirmado)
 
 **Gatilho de SOP**:
