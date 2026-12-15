@@ -10,6 +10,7 @@ const { auth, db } = vi.hoisted(() => {
       findFirst: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      delete: vi.fn(),
     },
     indiceCampanhaLinha: { create: vi.fn() },
     produtoAfiliado: { findUnique: vi.fn(), update: vi.fn() },
@@ -23,7 +24,7 @@ vi.mock("@/lib/db", () => ({ db }))
 vi.mock("@/lib/afiliados/rollups", () => ({ recomputeProdutoRollups: vi.fn() }))
 
 import { GET as getIndices, POST as postIndice } from "@/app/api/afiliados/campanhas/[id]/indices/route"
-import { PATCH as patchFlags } from "@/app/api/afiliados/campanhas/[id]/indices/[indiceId]/route"
+import { DELETE as deleteIndice, PATCH as patchFlags } from "@/app/api/afiliados/campanhas/[id]/indices/[indiceId]/route"
 import { POST as postLinha } from "@/app/api/afiliados/campanhas/[id]/indices/[indiceId]/linhas/route"
 import { POST as postCampanha } from "@/app/api/afiliados/produtos/[id]/campanhas/route"
 
@@ -231,5 +232,50 @@ describe("GET índices exige sessão", () => {
     auth.mockResolvedValue(null)
     const res = await getIndices(new Request("http://localhost/api"), paramsCampanha)
     expect(res.status).toBe(401)
+  })
+})
+
+function deleteReq() {
+  return new Request("http://localhost/api", { method: "DELETE" })
+}
+
+describe("excluir palavra-chave", () => {
+  it("apaga a identidade", async () => {
+    db.indiceCampanha.findFirst.mockResolvedValue({ id: "i1", campanhaId: "c1", tipo: "PALAVRA_CHAVE" })
+    db.indiceCampanha.delete.mockResolvedValue({ id: "i1" })
+    const res = await deleteIndice(deleteReq(), paramsIndice)
+    expect(res.status).toBe(200)
+    expect(db.indiceCampanha.findFirst).toHaveBeenCalledWith({ where: { id: "i1", campanhaId: "c1" } })
+    expect(db.indiceCampanha.delete).toHaveBeenCalledWith({ where: { id: "i1" } })
+  })
+
+  it("segundo delete → 404", async () => {
+    db.indiceCampanha.findFirst.mockResolvedValue(null)
+    const res = await deleteIndice(deleteReq(), paramsIndice)
+    expect(res.status).toBe(404)
+    expect(db.indiceCampanha.delete).not.toHaveBeenCalled()
+  })
+
+  it.each(["DISPOSITIVO", "LOCAL", "PUBLICO"] as const)("%s → 422 e não apaga", async (tipo) => {
+    db.indiceCampanha.findFirst.mockResolvedValue({ id: "i1", campanhaId: "c1", tipo })
+    const res = await deleteIndice(deleteReq(), paramsIndice)
+    expect(res.status).toBe(422)
+    expect(db.indiceCampanha.delete).not.toHaveBeenCalled()
+  })
+
+  it("índice de outra campanha → 404", async () => {
+    db.indiceCampanha.findFirst.mockResolvedValue(null)
+    const res = await deleteIndice(deleteReq(), { params: Promise.resolve({ id: "c-outra", indiceId: "i1" }) })
+    expect(res.status).toBe(404)
+    expect(db.indiceCampanha.findFirst).toHaveBeenCalledWith({ where: { id: "i1", campanhaId: "c-outra" } })
+    expect(db.indiceCampanha.delete).not.toHaveBeenCalled()
+  })
+
+  it("sem sessão → 401", async () => {
+    auth.mockResolvedValue(null)
+    const res = await deleteIndice(deleteReq(), paramsIndice)
+    expect(res.status).toBe(401)
+    expect(db.indiceCampanha.findFirst).not.toHaveBeenCalled()
+    expect(db.indiceCampanha.delete).not.toHaveBeenCalled()
   })
 })

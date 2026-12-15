@@ -36,3 +36,20 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json({ error: err.message ?? "Erro ao atualizar índice" }, { status: 400 })
   }
 }
+
+export async function DELETE(_req: Request, { params }: Params) {
+  const session = await auth()
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+
+  const { id: campanhaId, indiceId } = await params
+  const existing = await db.indiceCampanha.findFirst({
+    where: { id: indiceId, campanhaId },
+  })
+  if (!existing) return NextResponse.json({ error: "Índice não encontrado" }, { status: 404 })
+  if (existing.tipo !== "PALAVRA_CHAVE") {
+    return NextResponse.json({ error: "Só palavra-chave pode ser excluída" }, { status: 422 })
+  }
+
+  await db.indiceCampanha.delete({ where: { id: indiceId } })
+  return NextResponse.json({ ok: true })
+}

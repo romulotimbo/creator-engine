@@ -139,6 +139,29 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
     }
   }
 
+  async function excluirPalavra(indice: IndiceVigente) {
+    const match = CORRESPONDENCIA_LABELS[indice.correspondencia || ""] || indice.correspondencia || "sem correspondência"
+    const ok = window.confirm(
+      `Excluir a palavra-chave "${indice.chave}" (${match})? As linhas dessa palavra-chave saem junto. Isso não altera o Google Ads.`,
+    )
+    if (!ok) return
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await fetch(apiUrl(`/api/afiliados/campanhas/${campanhaId}/indices/${indice.id}`), {
+        method: "DELETE",
+      })
+      const b = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(typeof b.error === "string" ? b.error : "Falha ao excluir")
+      if (editId === indice.id) setEditId(null)
+      await load()
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Falha")
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function toggleFlag(indice: IndiceVigente, campo: "validadoVisualmente" | "negativado") {
     setBusy(true)
     setError(null)
@@ -201,6 +224,7 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
             linhaForm={linhaForm}
             setLinhaForm={setLinhaForm}
             onRegistrar={registrarLinha}
+            onExcluir={excluirPalavra}
             busy={busy}
             showRoi={false}
           />
@@ -348,6 +372,7 @@ function Tabela({
   linhaForm,
   setLinhaForm,
   onRegistrar,
+  onExcluir,
   busy,
   showRoi,
 }: {
@@ -360,6 +385,7 @@ function Tabela({
   linhaForm: LinhaForm
   setLinhaForm: (f: LinhaForm) => void
   onRegistrar: (id: string) => void
+  onExcluir?: (i: IndiceVigente) => void
   busy: boolean
   showRoi: boolean
 }) {
@@ -440,9 +466,16 @@ function Tabela({
                     <td style={td}>{num(i.vigente?.custoConversao)}</td>
                     {showRoi && <td style={td}>{num(i.vigente?.roi)}</td>}
                     <td style={td}>
-                      <button type="button" className="ce-indice-acao" aria-label={editId === i.id ? `Fechar registro de ${nome}` : `Registrar linha de ${nome}`} onClick={() => abrir(i)}>
-                        {editId === i.id ? "Fechar" : "Registrar"}
-                      </button>
+                      <span style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                        <button type="button" className="ce-indice-acao" aria-label={editId === i.id ? `Fechar registro de ${nome}` : `Registrar linha de ${nome}`} onClick={() => abrir(i)} disabled={busy}>
+                          {editId === i.id ? "Fechar" : "Registrar"}
+                        </button>
+                        {onExcluir && (
+                          <button type="button" className="ce-indice-acao" aria-label={`Excluir palavra-chave ${nome}`} onClick={() => onExcluir(i)} disabled={busy}>
+                            Excluir
+                          </button>
+                        )}
+                      </span>
                     </td>
                   </tr>
                   {editId === i.id && (
@@ -466,9 +499,16 @@ function Tabela({
               <p style={{ fontWeight: 600 }}>{nome}</p>
               <p>Status: {status}</p>
               <p>Lance: {lance}</p>
-              <button type="button" className="ce-indice-acao" aria-label={editId === i.id ? `Fechar registro de ${nome}` : `Registrar linha de ${nome}`} onClick={() => abrir(i)}>
-                {editId === i.id ? "Fechar" : "Registrar"}
-              </button>
+              <span style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                <button type="button" className="ce-indice-acao" aria-label={editId === i.id ? `Fechar registro de ${nome}` : `Registrar linha de ${nome}`} onClick={() => abrir(i)} disabled={busy}>
+                  {editId === i.id ? "Fechar" : "Registrar"}
+                </button>
+                {onExcluir && (
+                  <button type="button" className="ce-indice-acao" aria-label={`Excluir palavra-chave ${nome}`} onClick={() => onExcluir(i)} disabled={busy}>
+                    Excluir
+                  </button>
+                )}
+              </span>
               {editor(i)}
             </article>
           )

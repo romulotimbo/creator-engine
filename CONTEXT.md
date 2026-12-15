@@ -84,8 +84,8 @@ Alerta do widget de capital (não é a Fila). Só vale com produto `ATIVO`, camp
 _Avoid_: tratar o alerta como item da Fila; manter o alerta depois de pausar ou dispensar
 
 **Palavra-chave (índice de campanha)**:
-Identidade de anúncio no Google Ads de uma `Campanha` (texto + correspondência `EXATA`/`FRASE`/`AMPLA`), com lance % e métricas acumuladas Ads. Não é demanda de busca.
-_Avoid_: Termo, SerieTermo, “o termo da campanha”
+Identidade de anúncio no Google Ads de uma `Campanha` (texto + correspondência `EXATA`/`FRASE`/`AMPLA`), com lance % e métricas acumuladas Ads. Não é demanda de busca. Excluir a identidade apaga as linhas dela e libera a chave natural `(campanha, texto, correspondência)`. Isso é distinto de gravar uma linha com status `EXCLUIDO`, que mantém a identidade e a chave ocupada.
+_Avoid_: Termo, SerieTermo, “o termo da campanha”; tratar status `EXCLUIDO` como apagar a palavra-chave
 
 **Termo**:
 Demanda de busca do Radar (`Termo`/`SerieTermo`), ligada a `OfertaDecisao` ou `ProdutoAfiliado` — nunca a `Campanha`.
