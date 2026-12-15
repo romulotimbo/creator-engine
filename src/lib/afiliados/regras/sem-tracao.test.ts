@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { avaliarSemTracao } from "./sem-tracao"
+import { avaliarSemTracao, resumoSemTracao } from "./sem-tracao"
 import { decidirSincronizacaoProduto } from "../pausa-produto"
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`)
@@ -86,6 +86,27 @@ describe("avaliarSemTracao", () => {
 
   it("só em TESTANDO", () => {
     expect(avaliarSemTracao({ ...base, status: "ESCALANDO", snapshots: [] })).toEqual({ disparar: false, motivo: "fora_de_teste" })
+  })
+})
+
+describe("resumoSemTracao", () => {
+  it("fora do breakeven pede aumento sem termo nem anúncio", () => {
+    const texto = resumoSemTracao({ impressoes: 0, cliques: 1, noBreakeven: false })
+    expect(texto).toMatch(/CPA/)
+    expect(texto).toMatch(/orçamento/)
+    expect(texto).not.toMatch(/termo/i)
+    expect(texto).not.toMatch(/anúncio/)
+    expect(texto).not.toMatch(/estratégia de página/)
+  })
+
+  it("no breakeven não pede troca de página", () => {
+    const texto = resumoSemTracao({ impressoes: 0, cliques: 0, noBreakeven: true })
+    expect(texto).toMatch(/não aumentar o CPA/)
+    expect(texto).toMatch(/duplicar/)
+    expect(texto).toMatch(/outra conta/)
+    expect(texto).toMatch(/Maximizar Cliques/)
+    expect(texto).toMatch(/encerrar/)
+    expect(texto).not.toMatch(/estratégia de página/)
   })
 })
 

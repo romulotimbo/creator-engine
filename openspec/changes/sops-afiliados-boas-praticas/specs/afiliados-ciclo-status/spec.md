@@ -1,0 +1,20 @@
+## MODIFIED Requirements
+
+### Requirement: Regra teste.semTracao
+Para campanha `TESTANDO` com pelo menos `teste.semTracao.horasMinimas` horas desde `dataInicio` (ou `createdAt`, se não houver início), o sistema SHALL abrir item na Fila quando, na janela que começa no início do dia UTC de hoje menos 2 dias, existirem pelo menos 2 snapshots e a soma dos 2 mais recentes for 0 impressões ou menos de `teste.semTracao.cliquesMin` cliques. Com menos de 2 snapshots nessa janela, NÃO SHALL disparar. SHALL repetir só 24h após o último ajuste ou o último item dessa regra já resolvido. O breakeven SHALL ser o `valorNovo` do último ajuste `CPA_ALVO` comparado a `cpaAlvoBreakeven`; se um dos dois faltar, não está no breakeven. Fora do breakeven a prioridade SHALL ser MÉDIA e o resumo SHALL pedir aumento gradual de CPA ou orçamento segundo o SOP "5. Destravar campanha (sem tração)", sem orientar negativação de termos nem edição de anúncio. No breakeven a prioridade SHALL ser ALTA, o resumo SHALL dizer para não aumentar o CPA e SHALL apontar duplicação, outra conta, Maximizar Cliques ou encerrar. O resumo NÃO SHALL sugerir trocar a estratégia de página.
+
+#### Scenario: Ingestão parada
+- **WHEN** a campanha tem menos de 2 snapshots desde o início do dia UTC de hoje menos 2 dias
+- **THEN** nenhum item `teste.semTracao` é criado
+
+#### Scenario: Sem ajuste de CPA não é breakeven
+- **WHEN** a campanha está sem tração e não há ajuste `CPA_ALVO`
+- **THEN** o item pede aumento e a prioridade é MÉDIA
+
+#### Scenario: Resumo fora do breakeven não manda negativar
+- **WHEN** a campanha está sem tração e não está no breakeven
+- **THEN** o resumo pede aumento de CPA ou orçamento e não cita termos de pesquisa nem anúncio
+
+#### Scenario: Resumo no breakeven não pede troca de página
+- **WHEN** a campanha está sem tração e o CPA alvo já está no breakeven
+- **THEN** a prioridade é ALTA, o resumo diz para não aumentar o CPA e não contém "estratégia de página"

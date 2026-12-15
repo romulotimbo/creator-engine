@@ -399,8 +399,10 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   `{{limiar:chave}}`. Execução na aba SOPs da ficha da oferta; recomendação, nunca bloqueio.
 - **Limiares editáveis** em Configuração (`/api/afiliados/limiares`).
 - **SQL prod (rodar no VPS antes do merge na `main`, nesta ordem):**
-  `prisma/sql/20-afiliados-visao-gerencial.sql` (schema) e `prisma/sql/21-sops-afiliados.sql`
-  (reorganiza os 5 SOPs e cria 6–9 + rotinas em RASCUNHO; não toca SOP que já tem gatilho).
+  `prisma/sql/20-afiliados-visao-gerencial.sql` (schema), `prisma/sql/21-sops-afiliados.sql`
+  (reorganiza os 5 SOPs e cria 6–9 + rotinas em RASCUNHO; não toca SOP que já tem gatilho)
+  e `prisma/sql/23-sops-afiliados-boas-praticas.sql` (regrava o texto e a versão dos
+  doze SOPs de afiliados; conserva gatilho, status e execuções).
 - **Specs:** `openspec/specs/afiliados-painel`, `afiliados-ciclo-status`, `afiliados-ofertas-unidade`, `sops-gatilho`. Change arquivada em `openspec/changes/archive/2026-12-11-afiliados-visao-gerencial/`.
 
 ---

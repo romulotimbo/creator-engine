@@ -18,8 +18,21 @@ import { getLimiar } from "@/lib/afiliados/limiares"
  * - Ciclo de 24h: depois de um item resolvido ou de um ajuste registrado, só
  *   volta a disparar 24h depois (o SOP sobe CPA/orçamento 5–10% a cada 24h).
  * - Teto no breakeven: com CPA alvo já ≥ `cpaAlvoBreakeven`, o item pede
- *   troca de estratégia de página ou encerramento — não mais aumento.
+ *   para não aumentar o CPA e seguir o fim do SOP 5 (duplicar, outra conta,
+ *   Maximizar Cliques ou encerrar). Não sugere troca de página.
  */
+
+export function resumoSemTracao(avaliacao: {
+  impressoes: number
+  cliques: number
+  noBreakeven: boolean
+}): string {
+  const base = `Sem tração (${avaliacao.impressoes} impressões, ${avaliacao.cliques} cliques em 2 dias)`
+  if (avaliacao.noBreakeven) {
+    return `${base} e CPA alvo já no breakeven — não aumentar o CPA: duplicar a campanha, testar outra conta, migrar para Maximizar Cliques ou encerrar.`
+  }
+  return `${base} — seguir o SOP "5. Destravar campanha (sem tração)": aumentar CPA e orçamento aos poucos, um estímulo por vez.`
+}
 
 export const REGRA_SEM_TRACAO = "teste.semTracao"
 
@@ -121,9 +134,7 @@ export async function avaliarRegraSemTracao(
     alvoId: campanhaId,
     regra: REGRA_SEM_TRACAO,
     prioridade: avaliacao.noBreakeven ? "ALTA" : "MEDIA",
-    resumo: avaliacao.noBreakeven
-      ? `Sem tração (${avaliacao.impressoes} impressões, ${avaliacao.cliques} cliques em 2 dias) e CPA alvo já no breakeven — não aumentar: trocar estratégia de página ou encerrar.`
-      : `Sem tração (${avaliacao.impressoes} impressões, ${avaliacao.cliques} cliques em 2 dias) — seguir SOP "Destravar campanha": checar reprovação, termos, anúncio, e subir CPA/orçamento 5–10%.`,
+    resumo: resumoSemTracao(avaliacao),
     evidencia: {
       impressoes: avaliacao.impressoes,
       cliques: avaliacao.cliques,
