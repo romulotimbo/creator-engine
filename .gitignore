@@ -53,3 +53,7 @@ ce-*.sql
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# impeccable: estado local do editor
+.impeccable/config.local.json
+.impeccable/hook.cache.json

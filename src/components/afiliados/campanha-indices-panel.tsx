@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react"
+import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { apiUrl } from "@/lib/api-url"
 import {
   CHAVE_DISPOSITIVO_LABELS,
@@ -189,31 +189,29 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
   return (
     <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
       <h2 className="ce-ficha-section">Índices do experimento</h2>
-      <p style={{ fontSize: 12, color: "var(--muted-foreground)", marginBottom: 6 }}>
-        Lance e status são registro no Creator Engine. Não escrevem no Google Ads.
-      </p>
-      <p style={{ fontSize: 12, color: "var(--muted-foreground)", marginBottom: 16 }}>
+      <p className="ce-campanha-nota">Lance e status são registro no Creator Engine. Não escrevem no Google Ads.</p>
+      <p className="ce-campanha-nota" style={{ marginBottom: "var(--space-md)" }}>
         Métricas do índice = acumulado Ads desde o início da campanha, distintos do rollup por venda confirmada.
       </p>
-      {error && <p style={{ fontSize: 13, color: "var(--danger, #f87171)", marginBottom: 12 }}>{error}</p>}
+      {error && <p role="alert" style={{ fontSize: "var(--text-sm)", color: "var(--danger)", marginBottom: "var(--space-sm)" }}>{error}</p>}
 
       <Bloco titulo="Palavras-chave">
         {keywords.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--muted-foreground)" }}>Nenhuma palavra-chave.</p>
+          <p className="ce-campanha-vazio">Nenhuma palavra-chave.</p>
         ) : (
           <Tabela
             indices={keywords}
-            extraHeader={<><th style={th}>Match</th><th style={th}>Validado</th><th style={th}>Negativado</th></>}
+            extraHeader={<><th scope="col">Match</th><th scope="col">Validado</th><th scope="col">Negativado</th></>}
             extraCell={(i) => (
               <>
-                <td style={td}>{CORRESPONDENCIA_LABELS[i.correspondencia || ""] || i.correspondencia || "sem dado"}</td>
-                <td style={td}>
-                  <button type="button" onClick={() => toggleFlag(i, "validadoVisualmente")} disabled={busy} style={linkBtn}>
+                <td>{CORRESPONDENCIA_LABELS[i.correspondencia || ""] || i.correspondencia || "—"}</td>
+                <td>
+                  <button type="button" className="ce-indice-flag" onClick={() => toggleFlag(i, "validadoVisualmente")} disabled={busy} aria-pressed={i.validadoVisualmente}>
                     {i.validadoVisualmente ? "sim" : "não"}
                   </button>
                 </td>
-                <td style={td}>
-                  <button type="button" onClick={() => toggleFlag(i, "negativado")} disabled={busy} style={linkBtn}>
+                <td>
+                  <button type="button" className="ce-indice-flag" onClick={() => toggleFlag(i, "negativado")} disabled={busy} aria-pressed={i.negativado}>
                     {i.negativado ? "sim" : "não"}
                   </button>
                 </td>
@@ -241,7 +239,7 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
               cliques: 0,
             }).then((ok) => { if (ok) setKw({ chave: "", correspondencia: "EXATA", lance: "0" }) })
           }}
-          style={formRow}
+          className="ce-form-linha"
         >
           <Field label="Palavra-chave">
             <Input value={kw.chave} onChange={(e) => setKw({ ...kw, chave: e.target.value })} required />
@@ -276,7 +274,7 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
 
       <Bloco titulo="Locais">
         {locais.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--muted-foreground)" }}>Nenhum local.</p>
+          <p className="ce-campanha-vazio">Nenhum local.</p>
         ) : (
           <Tabela
             indices={locais}
@@ -295,7 +293,7 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
             criar({ tipo: "LOCAL", chave: local.chave, status: "ATIVO", ajusteLancePct: Number(local.lance) })
               .then((ok) => { if (ok) setLocal({ chave: "", lance: "0" }) })
           }}
-          style={formRow}
+          className="ce-form-linha"
         >
           <Field label="Local">
             <Input value={local.chave} onChange={(e) => setLocal({ ...local, chave: e.target.value })} required />
@@ -309,7 +307,7 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
 
       <Bloco titulo="Públicos">
         {publicos.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--muted-foreground)" }}>Nenhum público.</p>
+          <p className="ce-campanha-vazio">Nenhum público.</p>
         ) : (
           <Tabela
             indices={publicos}
@@ -328,7 +326,7 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
             criar({ tipo: "PUBLICO", chave: publico.chave, status: "ATIVO", ajusteLancePct: Number(publico.lance) })
               .then((ok) => { if (ok) setPublico({ chave: "", lance: "0" }) })
           }}
-          style={formRow}
+          className="ce-form-linha"
         >
           <Field label="Público">
             <Input value={publico.chave} onChange={(e) => setPublico({ ...publico, chave: e.target.value })} required />
@@ -350,17 +348,13 @@ function TRIO_ORDER(list: IndiceVigente[]) {
 
 function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <section style={{ marginBottom: 20 }}>
-      <h3 style={{ fontSize: 14, fontWeight: 600, margin: "0 0 8px" }}>{titulo}</h3>
+    <section className="ce-indice-bloco">
+      <h3>{titulo}</h3>
       {children}
     </section>
   )
 }
 
-const th: CSSProperties = { padding: 4, textAlign: "left", color: "var(--muted-foreground)", fontWeight: 500 }
-const td: CSSProperties = { padding: 4 }
-const linkBtn: CSSProperties = { background: "none", border: "none", color: "var(--primary)", cursor: "pointer", fontSize: 13, padding: "0.5rem", minHeight: 44, minWidth: 44 }
-const formRow: CSSProperties = { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end", marginTop: 10 }
 
 function Tabela({
   indices,
@@ -404,7 +398,7 @@ function Tabela({
   function editor(i: IndiceVigente) {
     if (editId !== i.id) return null
     return (
-      <form onSubmit={(e) => { e.preventDefault(); onRegistrar(i.id) }} style={formRow}>
+      <form onSubmit={(e) => { e.preventDefault(); onRegistrar(i.id) }} className="ce-form-linha">
         <Field label="Status">
           <Select value={linhaForm.status} onChange={(e) => setLinhaForm({ ...linhaForm, status: e.target.value })}>
             {Object.entries(STATUS_INDICE_LABELS).map(([k, v]) => (
@@ -431,20 +425,20 @@ function Tabela({
   return (
     <>
       <div className="ce-indice-scroll ce-indice-table">
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+        <table className="ce-tabela">
           <thead>
             <tr>
-              <th style={th}>Índice</th>
+              <th scope="col">Índice</th>
               {extraHeader}
-              <th style={th}>Status</th>
-              <th style={th}>Lance</th>
-              <th style={th}>CPC</th>
-              <th style={th}>Cliques</th>
-              <th style={th}>Impressões</th>
-              <th style={th}>Vendas em dólar</th>
-              <th style={th}>Custo da conversão</th>
-              {showRoi && <th style={th}>ROI</th>}
-              <th style={th}>Ação</th>
+              <th scope="col">Status</th>
+              <th scope="col" data-num="true">Lance</th>
+              <th scope="col" data-num="true">CPC</th>
+              <th scope="col" data-num="true">Cliques</th>
+              <th scope="col" data-num="true">Impressões</th>
+              <th scope="col" data-num="true">Vendas em dólar</th>
+              <th scope="col" data-num="true">Custo da conversão</th>
+              {showRoi && <th scope="col" data-num="true">ROI</th>}
+              <th scope="col" data-num="true">Ação</th>
             </tr>
           </thead>
           <tbody>
@@ -455,18 +449,18 @@ function Tabela({
               return (
                 <FragmentRow key={i.id}>
                   <tr>
-                    <td style={td}>{nome}</td>
+                    <td>{nome}</td>
                     {extraCell?.(i)}
-                    <td style={td}>{status}</td>
-                    <td style={td}>{lance}</td>
-                    <td style={td}>{num(i.vigente?.cpc)}</td>
-                    <td style={td}>{num(i.vigente?.cliques)}</td>
-                    <td style={td}>{num(i.vigente?.impressoes)}</td>
-                    <td style={td}>{num(i.vigente?.vendasConversao)}</td>
-                    <td style={td}>{num(i.vigente?.custoConversao)}</td>
-                    {showRoi && <td style={td}>{num(i.vigente?.roi)}</td>}
-                    <td style={td}>
-                      <span style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                    <td>{status}</td>
+                    <td data-num="true">{lance}</td>
+                    <td data-num="true">{celula(i.vigente?.cpc)}</td>
+                    <td data-num="true">{celula(i.vigente?.cliques)}</td>
+                    <td data-num="true">{celula(i.vigente?.impressoes)}</td>
+                    <td data-num="true">{celula(i.vigente?.vendasConversao)}</td>
+                    <td data-num="true">{celula(i.vigente?.custoConversao)}</td>
+                    {showRoi && <td data-num="true">{celula(i.vigente?.roi)}</td>}
+                    <td data-num="true">
+                      <span className="ce-tabela-acoes">
                         <button type="button" className="ce-indice-acao" aria-label={editId === i.id ? `Fechar registro de ${nome}` : `Registrar linha de ${nome}`} onClick={() => abrir(i)} disabled={busy}>
                           {editId === i.id ? "Fechar" : "Registrar"}
                         </button>
@@ -479,8 +473,8 @@ function Tabela({
                     </td>
                   </tr>
                   {editId === i.id && (
-                    <tr>
-                      <td colSpan={12} style={{ padding: "8px 4px 12px" }}>{editor(i)}</td>
+                    <tr data-editor="true">
+                      <td colSpan={12}>{editor(i)}</td>
                     </tr>
                   )}
                 </FragmentRow>
@@ -496,10 +490,12 @@ function Tabela({
           const lance = i.vigente ? pct(i.vigente.ajusteLancePct) : "sem dado"
           return (
             <article key={i.id} className="ce-indice-card">
-              <p style={{ fontWeight: 600 }}>{nome}</p>
-              <p>Status: {status}</p>
-              <p>Lance: {lance}</p>
-              <span style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+              <h4 style={{ margin: 0, fontSize: "var(--text-sm)", fontWeight: 600 }}>{nome}</h4>
+              <dl className="ce-campanha-ledger">
+                <div><dt>Status</dt><dd>{status}</dd></div>
+                <div><dt>Lance</dt><dd>{lance}</dd></div>
+              </dl>
+              <span style={{ display: "flex", gap: "var(--space-xs)", flexWrap: "wrap" }}>
                 <button type="button" className="ce-indice-acao" aria-label={editId === i.id ? `Fechar registro de ${nome}` : `Registrar linha de ${nome}`} onClick={() => abrir(i)} disabled={busy}>
                   {editId === i.id ? "Fechar" : "Registrar"}
                 </button>
@@ -516,6 +512,11 @@ function Tabela({
       </div>
     </>
   )
+}
+
+/** Célula numérica: traço em vez de "sem dado", para a tabela não virar texto. */
+function celula(v: number | null | undefined) {
+  return v == null ? "—" : num(v)
 }
 
 function FragmentRow({ children }: { children: ReactNode }) {

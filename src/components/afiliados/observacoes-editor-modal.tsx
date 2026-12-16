@@ -17,17 +17,24 @@ export function ObservacoesEntry({
   label,
   value,
   onOpen,
+  comoSecao = false,
 }: {
   label: string
   value: string | null
   onOpen: () => void
+  /** true: o rótulo vira título de seção (h2), para blocos próprios como na ficha da campanha. */
+  comoSecao?: boolean
 }) {
   const preview = previewObservacoes(value)
   return (
     <div>
-      <p style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase", marginBottom: 8 }}>
-        {label}
-      </p>
+      {comoSecao ? (
+        <h2 className="ce-ficha-section" style={{ marginTop: 0 }}>{label}</h2>
+      ) : (
+        <p style={{ fontSize: 11, fontWeight: 700, color: "var(--muted-foreground)", textTransform: "uppercase", marginBottom: 8 }}>
+          {label}
+        </p>
+      )}
       <p style={{ fontSize: 13, color: preview ? "var(--text)" : "var(--muted-foreground)", margin: "0 0 10px", whiteSpace: "pre-wrap" }}>
         {preview ?? "Nenhuma observação ainda"}
       </p>

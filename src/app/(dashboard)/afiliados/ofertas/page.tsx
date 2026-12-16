@@ -8,7 +8,7 @@ import {
   GRUPO_OFERTA_LABELS,
 } from "@/lib/afiliados/ofertas"
 import { FASES_OFERTA } from "@/lib/afiliados/oferta-fase"
-import { PageHeader, Button } from "@/components/ui/primitives"
+import { PageHeader } from "@/components/ui/primitives"
 import { AfiliadosMainNav } from "@/components/afiliados/afiliados-main-nav"
 import { OfertasTabela } from "./OfertasTabela"
 
@@ -36,28 +36,40 @@ export default async function OfertasPage({ searchParams }: { searchParams: Sear
         kicker="Afiliados"
         title="Ofertas"
         description="Uma linha por oferta, do garimpo à escala. Fase derivada das campanhas."
-        actions={
+      />
+      <AfiliadosMainNav
+        acoes={
           <>
-            <Link href="/afiliados/radar">
-              <Button variant="ghost">🎯 Radar (cadastrar, importar CSV)</Button>
+            <Link href="/afiliados/radar" className="ce-btn ce-btn-ghost ce-afiliados-acao">
+              🎯 Radar (cadastrar, importar CSV)
             </Link>
-            <Link href="/afiliados/produtos">
-              <Button variant="ghost">📦 Catálogo de produtos</Button>
+            <Link href="/afiliados/produtos" className="ce-btn ce-btn-ghost ce-afiliados-acao">
+              📦 Catálogo de produtos
             </Link>
           </>
         }
       />
-      <AfiliadosMainNav />
 
-      <nav className="ce-persona-nav" aria-label="Fase" style={{ marginBottom: "var(--space-md)" }}>
-        {GRUPOS_OFERTA.map((g) => (
-          <Link key={g} href={`/afiliados/ofertas?grupo=${g}`} data-active={g === grupo} className="ce-nav-tab">
-            {GRUPO_OFERTA_LABELS[g]} ({contagem[g]})
-          </Link>
-        ))}
-      </nav>
-
-      <OfertasTabela key={grupo} grupo={grupo} linhas={linhas} />
+      <OfertasTabela
+        key={grupo}
+        grupo={grupo}
+        linhas={linhas}
+        filtros={
+          <nav className="ce-segmentado" aria-label="Fase">
+            {GRUPOS_OFERTA.map((g) => (
+              <Link
+                key={g}
+                href={`/afiliados/ofertas?grupo=${g}`}
+                data-active={g === grupo}
+                aria-current={g === grupo ? "true" : undefined}
+              >
+                {GRUPO_OFERTA_LABELS[g]}
+                <span className="ce-segmentado-n">{contagem[g]}</span>
+              </Link>
+            ))}
+          </nav>
+        }
+      />
     </div>
   )
 }

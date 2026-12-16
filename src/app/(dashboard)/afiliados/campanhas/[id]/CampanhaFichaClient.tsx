@@ -359,11 +359,19 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
         kicker="Afiliados"
         title={initial.nomeCampanhaGoogleAds}
         description={`Campanha de ${initial.produto.nome}`}
-        actions={
-          <Link href="/afiliados/produtos" className="ce-btn ce-btn-ghost">Catálogo</Link>
+      />
+      <AfiliadosMainNav
+        acoes={
+          <>
+            <Link href={`/afiliados/produtos/${initial.produto.id}`} className="ce-btn ce-btn-ghost ce-afiliados-acao">
+              Página do produto
+            </Link>
+            <Link href="/afiliados/produtos" className="ce-btn ce-btn-ghost ce-afiliados-acao">
+              Catálogo
+            </Link>
+          </>
         }
       />
-      <AfiliadosMainNav />
 
       <section className="ce-decisao" aria-labelledby="decisao-titulo">
         <h2 id="decisao-titulo" className="ce-ficha-section">Decisão</h2>
@@ -382,7 +390,9 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
           </div>
           <div>
             <span>ROI</span>
-            <strong>{roiTexto(initial.roiReal)}</strong>
+            <strong style={initial.roiReal == null ? undefined : { color: initial.roiReal >= 0 ? "var(--success)" : "var(--danger)" }}>
+              {roiTexto(initial.roiReal)}
+            </strong>
           </div>
           <div>
             <span>CPA</span>
@@ -400,7 +410,7 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
           )}
         </p>
         <form onSubmit={alterarStatus}>
-          <div className="ce-decisao-form">
+          <div className="ce-form-linha ce-decisao-form">
             <Field label="Novo status" htmlFor="campanha-status">
               <Select id="campanha-status" value={status} onChange={(e) => setStatus(e.target.value)}>
                 {Object.entries(STATUS_OPERACIONAL_LABELS).map(([k, v]) => (
@@ -432,17 +442,215 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
         </form>
       </section>
 
-      <p style={{ fontSize: 13, marginBottom: 16 }}>
-        Produto:{" "}
-        <Link href={`/afiliados/produtos/${initial.produto.id}`} className="ce-link-accent">
-          {initial.produto.nome}
-        </Link>
-      </p>
+      <div className="ce-campanha-layout">
+        <div className="ce-campanha-main">
+          <CampanhaIndicesPanel campanhaId={initial.id} />
+          <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
+            <h2 className="ce-ficha-section">Ajustes</h2>
+            {initial.ajustes.length === 0 ? (
+              <p className="ce-campanha-vazio">Nenhum ajuste registrado.</p>
+            ) : (
+              <div className="ce-indice-scroll">
+              <table className="ce-tabela">
+                <thead>
+                  <tr>
+                    <th scope="col">Data</th>
+                    <th scope="col">Origem</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col" data-num="true">Anterior → Novo</th>
+                    <th scope="col">Motivo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {initial.ajustes.map((a) => (
+                    <tr key={a.id}>
+                      <td>{formatDate(new Date(a.data))}</td>
+                      <td>{ORIGEM_AJUSTE_LABELS[a.origem] || a.origem}</td>
+                      <td>{TIPO_AJUSTE_LABELS[a.tipo] || a.tipo}</td>
+                      <td data-num="true">{a.valorAnterior ?? "—"} → {a.valorNovo ?? "—"}</td>
+                      <td style={{ color: "var(--muted-foreground)" }}>{a.motivo || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              </div>
+            )}
 
-      <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
+            <form onSubmit={saveAjuste} className="ce-form-linha">
+              <Field label="Tipo">
+                <Select value={ajusteTipo} onChange={(e) => setAjusteTipo(e.target.value)}>
+                  {Object.entries(TIPO_AJUSTE_LABELS).map(([k, v]) => (
+                    <option key={k} value={k}>{v}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Valor anterior">
+                <Input type="number" step="0.01" value={ajusteAnterior} onChange={(e) => setAjusteAnterior(e.target.value)} />
+              </Field>
+              <Field label="Valor novo">
+                <Input type="number" step="0.01" value={ajusteNovo} onChange={(e) => setAjusteNovo(e.target.value)} />
+              </Field>
+              <Field label="Data">
+                <Input type="date" lang="pt-BR" value={ajusteData} onChange={(e) => setAjusteData(e.target.value)} required />
+              </Field>
+              <Field label="Motivo">
+                <Input value={ajusteMotivo} onChange={(e) => setAjusteMotivo(e.target.value)} />
+              </Field>
+              <Button type="submit" disabled={savingAjuste}>{savingAjuste ? "Salvando…" : "Registrar ajuste"}</Button>
+            </form>
+            {erroOnde === "ajuste" && error && <FormError>{error}</FormError>}
+          </Surface>
+
+          {initial.segmentosMes.length > 0 && (
+            <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
+              <h2 className="ce-ficha-section">Segmentos do mês</h2>
+              <p className="ce-campanha-nota">Geo e dispositivo.</p>
+              <div className="ce-indice-scroll">
+              <table className="ce-tabela">
+                <thead>
+                  <tr>
+                    <th scope="col">Dimensão</th>
+                    <th scope="col">Valor</th>
+                    <th scope="col" data-num="true">Gasto</th>
+                    <th scope="col" data-num="true">Conversões</th>
+                    <th scope="col" data-num="true">CPA</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {initial.segmentosMes.map((s) => (
+                    <tr key={`${s.dimensao}-${s.valor}`}>
+                      <td>{s.dimensao === "GEO" ? "Geo" : "Dispositivo"}</td>
+                      <td>{s.valor}</td>
+                      <td data-num="true">{money(s.gasto, moeda || "USD")}</td>
+                      <td data-num="true">{s.conversoes}</td>
+                      <td data-num="true">{money(s.cpaSegmento, moeda || "USD")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              </div>
+            </Surface>
+          )}
+
+          <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
+            <h2 className="ce-ficha-section">Gasto</h2>
+            <p className="ce-campanha-nota">Gasto acumulado até a data, o total da campanha. Não escreve no Google Ads.</p>
+            <form onSubmit={saveGasto} className="ce-form-linha" style={{ marginBottom: "var(--space-md)" }}>
+              <Field label="Gasto acumulado até" htmlFor="campanha-gasto-data">
+                <Input id="campanha-gasto-data" type="date" lang="pt-BR" value={gastoData} onChange={(e) => setGastoData(e.target.value)} required />
+              </Field>
+              <Field label="Valor" htmlFor="campanha-gasto-valor">
+                <Input id="campanha-gasto-valor" type="number" step="0.01" min="0" value={gasto} onChange={(e) => setGasto(e.target.value)} required />
+              </Field>
+              <Button type="submit" variant="ghost" disabled={savingGasto}>{savingGasto ? "Salvando…" : "Gravar gasto"}</Button>
+            </form>
+            {erroOnde === "gasto" && error && <FormError>{error}</FormError>}
+
+            {snapshots.length === 0 ? (
+              <p className="ce-campanha-vazio">Nenhum gasto gravado.</p>
+            ) : (
+              <div className="ce-indice-scroll">
+              <table className="ce-tabela">
+                <thead>
+                  <tr>
+                    <th scope="col">Data</th>
+                    <th scope="col" data-num="true">Gasto</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {snapshots.map((s) => (
+                    <tr key={s.id}>
+                      <td>{dataBr(s.dataSnapshot)}</td>
+                      <td data-num="true">{money(s.gasto, moeda || "USD")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              </div>
+            )}
+          </Surface>
+        </div>
+        <aside className="ce-campanha-lado" aria-label="Leitura da campanha">
+          <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
+            <h2 className="ce-ficha-section">Resultados</h2>
+            <h3 className="ce-campanha-sub">Por venda confirmada</h3>
+            <dl className="ce-campanha-ledger">
+              <div><dt>Gasto</dt><dd>{money(initial.gastoTotalAcumulado, moedaAtual)}</dd></div>
+              <div><dt>Receita confirmada</dt><dd>{money(initial.receitaConfirmadaAcumulada, moedaAtual)}</dd></div>
+              <div><dt>ROI</dt><dd>{roiTexto(initial.roiReal)}</dd></div>
+              <div><dt>CPA</dt><dd>{money(initial.cpaReal, moedaAtual)}</dd></div>
+            </dl>
+            <h3 className="ce-campanha-sub">Referência do Google Ads</h3>
+            <dl className="ce-campanha-ledger">
+              <div><dt>Receita reportada</dt><dd>{money(snapshots[0]?.receitaConfirmada ?? null, moedaAtual)}</dd></div>
+              <div><dt>ROI reportado</dt><dd>{roiTexto(snapshots[0]?.roiReal ?? null)}</dd></div>
+              <div><dt>CPA reportado</dt><dd>{money(snapshots[0]?.cpaReal ?? null, moedaAtual)}</dd></div>
+              <div><dt>Checkouts acumulados</dt><dd>{snapshots[0]?.checkoutsCount ?? "sem dado"}</dd></div>
+            </dl>
+            {initial.ritmoEntrega && (
+              <p style={{ fontSize: 12, color: "var(--muted-foreground)", marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
+                {RITMO_ENTREGA_LABELS[initial.ritmoEntrega]}
+              </p>
+            )}
+          </Surface>
+
+          <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
+            <h2 className="ce-ficha-section">Fila de decisão</h2>
+            {initial.itensFila.length === 0 ? (
+              <p className="ce-campanha-vazio">Nenhum item em aberto.</p>
+            ) : (
+              <ul className="ce-campanha-lista">
+                {initial.itensFila.map((item) => (
+                  <li key={item.id}>
+                    <strong>{PRIORIDADE_FILA_LABELS[item.prioridade] || item.prioridade}</strong>
+                    {". "}{item.resumo}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link href="/afiliados/fila" className="ce-link-accent" style={{ fontSize: "var(--text-sm)", display: "inline-flex", minHeight: 44, alignItems: "center" }}>
+              Ver na fila de decisão
+            </Link>
+          </Surface>
+
+          <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
+            <ObservacoesEntry
+              comoSecao
+              label="Observações da campanha"
+              value={observacoes}
+              onOpen={() => { setObsError(null); setObsOpen(true) }}
+            />
+          </Surface>
+
+          <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
+            <h2 className="ce-ficha-section">Histórico de status</h2>
+            {initial.statusLogs.length === 0 ? (
+              <p className="ce-campanha-vazio">Nenhuma mudança de status registrada.</p>
+            ) : (
+              <ol className="ce-campanha-lista">
+                {initial.statusLogs.map((log) => (
+                  <li key={log.id}>
+                    <time dateTime={log.data}>{formatDate(new Date(log.data))}</time>
+                    {log.statusAnterior ? `${STATUS_OPERACIONAL_LABELS[log.statusAnterior] || log.statusAnterior} para ` : ""}
+                    {STATUS_OPERACIONAL_LABELS[log.statusNovo] || log.statusNovo}
+                    {log.motivo && (
+                      <span style={{ color: "var(--muted-foreground)" }}>
+                        {" "}({MOTIVO_ENCERRAMENTO_LABELS[log.motivo] || log.motivo})
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Surface>
+
+        </aside>
+      </div>
+
+      <Surface className="ce-campanha-cadastro" style={{ padding: "var(--space-md)" }}>
         <form id="campanha-cadastro" onSubmit={save}>
           <h2 className="ce-ficha-section">Operação</h2>
-          <div className="ce-ficha-grid" data-cols="2">
+          <div className="ce-ficha-grid" data-cols="4">
             <Field label="Nome no Google Ads" htmlFor="campanha-nome">
               <Input id="campanha-nome" value={nome} onChange={(e) => setNome(e.target.value)} required />
             </Field>
@@ -501,7 +709,7 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
           )}
 
           <h2 className="ce-ficha-section">Página de ponte</h2>
-          <div className="ce-ficha-grid" data-cols="2">
+          <div className="ce-ficha-grid" data-cols="3">
             <Field label="Link da página de ponte" htmlFor="campanha-bridge">
               <Input id="campanha-bridge" value={linkBridge} onChange={(e) => setLinkBridge(e.target.value)} />
             </Field>
@@ -513,10 +721,10 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
                 ))}
               </Select>
             </Field>
+            <Field label="Observações da página de ponte" htmlFor="campanha-bridge-obs">
+              <Input id="campanha-bridge-obs" value={bridgeObservacoes} onChange={(e) => setBridgeObservacoes(e.target.value)} />
+            </Field>
           </div>
-          <Field label="Observações da página de ponte" htmlFor="campanha-bridge-obs">
-            <Input id="campanha-bridge-obs" value={bridgeObservacoes} onChange={(e) => setBridgeObservacoes(e.target.value)} />
-          </Field>
 
           {erroOnde === "cadastro" && error && <FormError>{error}</FormError>}
           {nota === "Cadastro salvo." && <p className="ce-field-hint">Cadastro salvo.</p>}
@@ -527,13 +735,6 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
         </form>
       </Surface>
 
-      <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
-        <ObservacoesEntry
-          label="Observações da campanha"
-          value={observacoes}
-          onOpen={() => { setObsError(null); setObsOpen(true) }}
-        />
-      </Surface>
 
       <ObservacoesEditorModal
         open={obsOpen}
@@ -544,195 +745,6 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
         onClose={() => !obsSaving && setObsOpen(false)}
         onSave={saveObservacoes}
       />
-
-      <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
-        <h2 className="ce-ficha-section">Resultados</h2>
-        <div className="ce-ficha-grid" data-cols="2">
-          <div>
-            <h3 style={{ fontSize: 14, fontWeight: 600, margin: "0 0 8px" }}>Por venda confirmada</h3>
-            <p style={{ fontSize: 13 }}>Gasto: {money(initial.gastoTotalAcumulado, moedaAtual)}</p>
-            <p style={{ fontSize: 13 }}>Receita confirmada: {money(initial.receitaConfirmadaAcumulada, moedaAtual)}</p>
-            <p style={{ fontSize: 13 }}>ROI: {roiTexto(initial.roiReal)}</p>
-            <p style={{ fontSize: 13 }}>CPA: {money(initial.cpaReal, moedaAtual)}</p>
-          </div>
-          <div>
-            <h3 style={{ fontSize: 14, fontWeight: 600, margin: "0 0 8px" }}>Referência do Google Ads</h3>
-            <p style={{ fontSize: 13 }}>Receita reportada: {money(snapshots[0]?.receitaConfirmada ?? null, moedaAtual)}</p>
-            <p style={{ fontSize: 13 }}>ROI reportado: {roiTexto(snapshots[0]?.roiReal ?? null)}</p>
-            <p style={{ fontSize: 13 }}>CPA reportado: {money(snapshots[0]?.cpaReal ?? null, moedaAtual)}</p>
-            <p style={{ fontSize: 13 }}>Checkouts acumulados: {snapshots[0]?.checkoutsCount ?? "sem dado"}</p>
-          </div>
-        </div>
-        {initial.ritmoEntrega && (
-          <p style={{ fontSize: 12, color: "var(--muted-foreground)", marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
-            {RITMO_ENTREGA_LABELS[initial.ritmoEntrega]}
-          </p>
-        )}
-      </Surface>
-
-      <CampanhaIndicesPanel campanhaId={initial.id} />
-
-      <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
-        <h2 className="ce-ficha-section">Fila de decisão</h2>
-        {initial.itensFila.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--muted-foreground)" }}>Nenhum item em aberto.</p>
-        ) : (
-          initial.itensFila.map((item) => (
-            <div key={item.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--border)", fontSize: 13 }}>
-              <span style={{ fontWeight: 600 }}>{PRIORIDADE_FILA_LABELS[item.prioridade] || item.prioridade}</span>
-              {". "}{item.resumo}
-            </div>
-          ))
-        )}
-        <Link href="/afiliados/fila" className="ce-link-accent" style={{ fontSize: 13, display: "inline-flex", minHeight: 44, alignItems: "center" }}>
-          Ver na fila de decisão
-        </Link>
-      </Surface>
-
-      <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
-        <h2 className="ce-ficha-section">Ajustes</h2>
-        {initial.ajustes.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--muted-foreground)", marginBottom: 12 }}>Nenhum ajuste registrado.</p>
-        ) : (
-          <div className="ce-indice-scroll">
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, marginBottom: 16 }}>
-            <thead>
-              <tr style={{ color: "var(--muted-foreground)", textAlign: "left" }}>
-                <th style={{ padding: 4 }}>Data</th>
-                <th style={{ padding: 4 }}>Origem</th>
-                <th style={{ padding: 4 }}>Tipo</th>
-                <th style={{ padding: 4 }}>Anterior → Novo</th>
-                <th style={{ padding: 4 }}>Motivo</th>
-              </tr>
-            </thead>
-            <tbody>
-              {initial.ajustes.map((a) => (
-                <tr key={a.id}>
-                  <td style={{ padding: 4 }}>{formatDate(new Date(a.data))}</td>
-                  <td style={{ padding: 4 }}>{ORIGEM_AJUSTE_LABELS[a.origem] || a.origem}</td>
-                  <td style={{ padding: 4 }}>{TIPO_AJUSTE_LABELS[a.tipo] || a.tipo}</td>
-                  <td style={{ padding: 4 }}>{a.valorAnterior ?? "sem dado"} para {a.valorNovo ?? "sem dado"}</td>
-                  <td style={{ padding: 4, color: "var(--muted-foreground)" }}>{a.motivo || "sem dado"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        )}
-
-        <form onSubmit={saveAjuste} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
-          <Field label="Tipo">
-            <Select value={ajusteTipo} onChange={(e) => setAjusteTipo(e.target.value)}>
-              {Object.entries(TIPO_AJUSTE_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Valor anterior">
-            <Input type="number" step="0.01" value={ajusteAnterior} onChange={(e) => setAjusteAnterior(e.target.value)} />
-          </Field>
-          <Field label="Valor novo">
-            <Input type="number" step="0.01" value={ajusteNovo} onChange={(e) => setAjusteNovo(e.target.value)} />
-          </Field>
-          <Field label="Data">
-            <Input type="date" lang="pt-BR" value={ajusteData} onChange={(e) => setAjusteData(e.target.value)} required />
-          </Field>
-          <Field label="Motivo">
-            <Input value={ajusteMotivo} onChange={(e) => setAjusteMotivo(e.target.value)} />
-          </Field>
-          <Button type="submit" disabled={savingAjuste}>{savingAjuste ? "Salvando…" : "Registrar ajuste"}</Button>
-        </form>
-        {erroOnde === "ajuste" && error && <FormError>{error}</FormError>}
-      </Surface>
-
-      {initial.segmentosMes.length > 0 && (
-        <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
-          <h2 className="ce-ficha-section">Segmentos do mês</h2>
-          <p style={{ fontSize: 13, color: "var(--muted-foreground)", marginTop: 0 }}>Geo e dispositivo.</p>
-          <div className="ce-indice-scroll">
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-            <thead>
-              <tr style={{ color: "var(--muted-foreground)", textAlign: "left" }}>
-                <th style={{ padding: 4 }}>Dimensão</th>
-                <th style={{ padding: 4 }}>Valor</th>
-                <th style={{ padding: 4 }}>Gasto</th>
-                <th style={{ padding: 4 }}>Conversões</th>
-                <th style={{ padding: 4 }}>CPA</th>
-              </tr>
-            </thead>
-            <tbody>
-              {initial.segmentosMes.map((s) => (
-                <tr key={`${s.dimensao}-${s.valor}`}>
-                  <td style={{ padding: 4 }}>{s.dimensao === "GEO" ? "Geo" : "Dispositivo"}</td>
-                  <td style={{ padding: 4 }}>{s.valor}</td>
-                  <td style={{ padding: 4 }}>{money(s.gasto, moeda || "USD")}</td>
-                  <td style={{ padding: 4 }}>{s.conversoes}</td>
-                  <td style={{ padding: 4 }}>{money(s.cpaSegmento, moeda || "USD")}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        </Surface>
-      )}
-
-      <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
-        <h2 className="ce-ficha-section">Histórico de status</h2>
-        {initial.statusLogs.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--muted-foreground)" }}>Nenhuma mudança de status registrada.</p>
-        ) : (
-          initial.statusLogs.map((log) => (
-            <div key={log.id} style={{ padding: "6px 0", borderBottom: "1px solid var(--border)", fontSize: 13 }}>
-              {formatDate(new Date(log.data))}. {log.statusAnterior ? `${STATUS_OPERACIONAL_LABELS[log.statusAnterior] || log.statusAnterior} para ` : ""}
-              {STATUS_OPERACIONAL_LABELS[log.statusNovo] || log.statusNovo}
-              {log.motivo && (
-                <span style={{ color: "var(--muted-foreground)" }}>
-                  {" "}({MOTIVO_ENCERRAMENTO_LABELS[log.motivo] || log.motivo})
-                </span>
-              )}
-            </div>
-          ))
-        )}
-      </Surface>
-
-      <Surface style={{ padding: "var(--space-md)" }}>
-        <h2 className="ce-ficha-section">Gasto</h2>
-        <p style={{ fontSize: 13, color: "var(--muted-foreground)", marginBottom: 8 }}>
-          Gasto acumulado até a data, o total da campanha. Não escreve no Google Ads.
-        </p>
-        <form onSubmit={saveGasto} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 16 }}>
-          <Field label="Gasto acumulado até" htmlFor="campanha-gasto-data">
-            <Input id="campanha-gasto-data" type="date" lang="pt-BR" value={gastoData} onChange={(e) => setGastoData(e.target.value)} required />
-          </Field>
-          <Field label="Valor" htmlFor="campanha-gasto-valor">
-            <Input id="campanha-gasto-valor" type="number" step="0.01" min="0" value={gasto} onChange={(e) => setGasto(e.target.value)} required />
-          </Field>
-          <Button type="submit" variant="ghost" disabled={savingGasto}>{savingGasto ? "Salvando…" : "Gravar gasto"}</Button>
-        </form>
-        {erroOnde === "gasto" && error && <FormError>{error}</FormError>}
-
-        {snapshots.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--muted-foreground)" }}>Nenhum gasto gravado.</p>
-        ) : (
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-            <thead>
-              <tr style={{ color: "var(--muted-foreground)", textAlign: "left" }}>
-                <th style={{ padding: 4 }}>Data</th>
-                <th style={{ padding: 4 }}>Gasto</th>
-              </tr>
-            </thead>
-            <tbody>
-              {snapshots.map((s) => (
-                <tr key={s.id}>
-                  <td style={{ padding: 4 }}>{dataBr(s.dataSnapshot)}</td>
-                  <td style={{ padding: 4 }}>{money(s.gasto, moeda || "USD")}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Surface>
-
     </div>
   )
 }

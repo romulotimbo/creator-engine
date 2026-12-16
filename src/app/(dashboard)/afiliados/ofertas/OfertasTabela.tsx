@@ -1,13 +1,13 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo, useState, useSyncExternalStore } from "react"
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, Search } from "lucide-react"
 import type { GrupoOferta, LinhaOferta } from "@/lib/afiliados/ofertas"
 import { FASE_OFERTA_LABELS, FASES_OFERTA } from "@/lib/afiliados/oferta-fase"
 import { PLATAFORMA_AFILIADO_LABELS } from "@/lib/afiliados"
 import { Badge, Surface, EmptyState } from "@/components/ui/primitives"
-import { usd, pct, corRoi } from "@/components/afiliados/painel-format"
+import { usd, pct, corRoi, dataPainel } from "@/components/afiliados/painel-format"
 
 /**
  * Tabela de Ofertas (client): busca, ordenação por coluna e seleção de colunas.
@@ -65,7 +65,7 @@ const COLUNAS: Coluna[] = [
     valor: (o) => o.tendenciaTrafego30d,
     render: (o) =>
       o.tendenciaTrafego30d != null ? (
-        <span style={{ color: o.tendenciaTrafego30d >= 0 ? "var(--success)" : "var(--destructive)" }}>
+        <span style={{ color: o.tendenciaTrafego30d >= 0 ? "var(--success)" : "var(--danger)" }}>
           {o.tendenciaTrafego30d > 0 ? "+" : ""}
           {o.tendenciaTrafego30d.toFixed(0)}%
         </span>
@@ -85,7 +85,7 @@ const COLUNAS: Coluna[] = [
     label: "Revisão",
     valor: (o) => o.nextReviewAt,
     render: (o) =>
-      o.nextReviewAt ? (o.nextReviewAt.slice(0, 10) <= hoje() ? <Badge variant="warning">vencida</Badge> : o.nextReviewAt.slice(0, 10)) : "—",
+      o.nextReviewAt ? (o.nextReviewAt.slice(0, 10) <= hoje() ? <Badge variant="warning">vencida</Badge> : dataPainel(o.nextReviewAt)) : "—",
   },
   {
     id: "campanhas",
@@ -116,7 +116,7 @@ const COLUNAS: Coluna[] = [
     valor: (o) => o.decisoesPendentes,
     render: (o) => (o.decisoesPendentes > 0 ? <Badge variant="warning">{o.decisoesPendentes}</Badge> : "—"),
   },
-  { id: "criada", label: "Criada em", valor: (o) => o.criadaEm, render: (o) => o.criadaEm.slice(0, 10) },
+  { id: "criada", label: "Criada em", valor: (o) => o.criadaEm, render: (o) => dataPainel(o.criadaEm) },
 ]
 
 const PADRAO_POR_GRUPO: Record<GrupoOferta, string[]> = {
@@ -167,32 +167,69 @@ function comparar(a: Valor, b: Valor, asc: boolean): number {
   return asc ? r : -r
 }
 
-const th: React.CSSProperties = { padding: 8, fontWeight: 500, whiteSpace: "nowrap", userSelect: "none" }
-const td: React.CSSProperties = { padding: 8 }
-const botao: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "6px 10px",
-  borderRadius: "var(--radius-sm)",
-  border: "1px solid var(--border)",
-  backgroundColor: "var(--surface-raised)",
-  color: "var(--foreground)",
-  fontSize: 12,
-  fontWeight: 600,
-  cursor: "pointer",
+type Ordem = { id: string; asc: boolean } | null
+
+function Seta({ id, ordem }: { id: string; ordem: Ordem }) {
+  if (ordem?.id !== id) return <ArrowUpDown size={12} aria-hidden style={{ opacity: 0.4 }} />
+  return ordem.asc ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />
 }
 
-function Seta({ id, ordem }: { id: string; ordem: { id: string; asc: boolean } | null }) {
-  if (ordem?.id !== id) return <ArrowUpDown size={12} style={{ opacity: 0.4 }} />
-  return ordem.asc ? <ArrowUp size={12} /> : <ArrowDown size={12} />
+function Cabecalho({
+  id,
+  label,
+  numerica,
+  ordem,
+  onOrdenar,
+}: {
+  id: string
+  label: string
+  numerica?: boolean
+  ordem: Ordem
+  onOrdenar: () => void
+}) {
+  const ativa = ordem?.id === id
+  return (
+    <th scope="col" data-num={numerica ? "true" : undefined} aria-sort={ativa ? (ordem.asc ? "ascending" : "descending") : "none"}>
+      <button type="button" className="ce-ofertas-sort" onClick={onOrdenar}>
+        {label} <Seta id={id} ordem={ordem} />
+      </button>
+    </th>
+  )
 }
 
-export function OfertasTabela({ grupo, linhas }: { grupo: GrupoOferta; linhas: LinhaOferta[] }) {
+export function OfertasTabela({
+  grupo,
+  linhas,
+  filtros,
+}: {
+  grupo: GrupoOferta
+  linhas: LinhaOferta[]
+  /** Filtro de fase (links do servidor), na mesma linha da busca. */
+  filtros?: React.ReactNode
+}) {
   const visiveis = useColunasSalvas(grupo)
   const [busca, setBusca] = useState("")
-  const [ordem, setOrdem] = useState<{ id: string; asc: boolean } | null>(null)
+  const [ordem, setOrdem] = useState<Ordem>(null)
   const [mostrarColunas, setMostrarColunas] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!mostrarColunas) return
+    function fecharFora(e: PointerEvent) {
+      if (!menuRef.current?.contains(e.target as Node)) setMostrarColunas(false)
+    }
+    function fecharEsc(e: KeyboardEvent) {
+      if (e.key !== "Escape") return
+      setMostrarColunas(false)
+      menuRef.current?.querySelector<HTMLButtonElement>("button[aria-expanded]")?.focus()
+    }
+    document.addEventListener("pointerdown", fecharFora)
+    document.addEventListener("keydown", fecharEsc)
+    return () => {
+      document.removeEventListener("pointerdown", fecharFora)
+      document.removeEventListener("keydown", fecharEsc)
+    }
+  }, [mostrarColunas])
 
   const colunas = COLUNAS.filter((c) => visiveis.includes(c.id))
 
@@ -222,64 +259,47 @@ export function OfertasTabela({ grupo, linhas }: { grupo: GrupoOferta; linhas: L
 
   return (
     <div>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: "var(--space-sm)", flexWrap: "wrap" }}>
-        <div style={{ position: "relative", flex: "1 1 260px", maxWidth: 360 }}>
-          <Search size={14} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", opacity: 0.5 }} />
-          <input
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar oferta, rede, vertical…"
-            aria-label="Buscar oferta"
-            style={{
-              width: "100%",
-              padding: "6px 10px 6px 30px",
-              borderRadius: "var(--radius-sm)",
-              border: "1px solid var(--border-subtle)",
-              background: "var(--surface-raised)",
-              color: "var(--foreground)",
-              fontSize: 13,
-            }}
-          />
-        </div>
-        <span style={{ fontSize: 12, color: "var(--muted-foreground)" }}>
-          {filtradas.length} de {linhas.length}
-        </span>
-        <div style={{ marginLeft: "auto", position: "relative" }}>
-          <button type="button" style={botao} onClick={() => setMostrarColunas((v) => !v)} aria-expanded={mostrarColunas}>
-            <Columns3 size={13} /> Colunas
-          </button>
-          {mostrarColunas && (
-            <div
-              style={{
-                position: "absolute",
-                right: 0,
-                top: "110%",
-                zIndex: 20,
-                background: "var(--card)",
-                border: "1px solid var(--border)",
-                borderRadius: 8,
-                padding: 8,
-                minWidth: 220,
-                maxHeight: 420,
-                overflowY: "auto",
-                boxShadow: "0 8px 24px rgba(0,0,0,0.35)",
-              }}
+      <div className="ce-ofertas-toolbar">
+        {filtros}
+        <div className="ce-ofertas-toolbar-grupo">
+          <div className="ce-ofertas-busca">
+            <Search size={14} aria-hidden />
+            <input
+              type="search"
+              className="ce-input"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar oferta, rede, vertical…"
+              aria-label="Buscar oferta"
+            />
+          </div>
+          <span className="ce-ofertas-contagem" aria-live="polite">
+            {filtradas.length} de {linhas.length}
+          </span>
+          <div className="ce-ofertas-colunas" ref={menuRef}>
+            <button
+              type="button"
+              className="ce-ofertas-btn"
+              onClick={() => setMostrarColunas((v) => !v)}
+              aria-expanded={mostrarColunas}
+              aria-controls="ofertas-colunas-menu"
             >
-              {COLUNAS.map((c) => (
-                <label key={c.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, padding: "4px 6px", cursor: "pointer" }}>
-                  <input type="checkbox" checked={visiveis.includes(c.id)} onChange={() => alternarColuna(c.id)} />
-                  {c.label}
-                </label>
-              ))}
-              <button
-                type="button"
-                onClick={() => salvarColunas(grupo, null)}
-                style={{ ...botao, width: "100%", justifyContent: "center", marginTop: 6 }}
-              >
-                Restaurar padrão
-              </button>
-            </div>
-          )}
+              <Columns3 size={13} aria-hidden /> Colunas
+            </button>
+            {mostrarColunas && (
+              <div id="ofertas-colunas-menu" className="ce-ofertas-menu" role="group" aria-label="Colunas visíveis">
+                {COLUNAS.map((c) => (
+                  <label key={c.id}>
+                    <input type="checkbox" checked={visiveis.includes(c.id)} onChange={() => alternarColuna(c.id)} />
+                    {c.label}
+                  </label>
+                ))}
+                <button type="button" className="ce-ofertas-btn" onClick={() => salvarColunas(grupo, null)}>
+                  Restaurar padrão
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -288,44 +308,34 @@ export function OfertasTabela({ grupo, linhas }: { grupo: GrupoOferta; linhas: L
           <p>{linhas.length === 0 ? "Nenhuma oferta neste grupo." : "Nenhuma oferta corresponde à busca."}</p>
         </EmptyState>
       ) : (
-        <Surface className="ce-data-table" style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+        <Surface className="ce-ofertas-scroll">
+          <table className="ce-ofertas-table">
             <thead>
-              <tr style={{ color: "var(--muted-foreground)", fontSize: 11 }}>
-                <th style={{ ...th, textAlign: "left", cursor: "pointer" }} onClick={() => alternarOrdem("nome")}>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                    Oferta <Seta id="nome" ordem={ordem} />
-                  </span>
-                </th>
+              <tr>
+                <Cabecalho id="nome" label="Oferta" ordem={ordem} onOrdenar={() => alternarOrdem("nome")} />
                 {colunas.map((c) => (
-                  <th
+                  <Cabecalho
                     key={c.id}
-                    style={{ ...th, textAlign: c.numerica ? "right" : "left", cursor: "pointer" }}
-                    onClick={() => alternarOrdem(c.id, c.numerica)}
-                  >
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                      {c.label} <Seta id={c.id} ordem={ordem} />
-                    </span>
-                  </th>
+                    id={c.id}
+                    label={c.label}
+                    numerica={c.numerica}
+                    ordem={ordem}
+                    onOrdenar={() => alternarOrdem(c.id, c.numerica)}
+                  />
                 ))}
               </tr>
             </thead>
             <tbody>
               {filtradas.map((o) => (
-                <tr key={o.id} style={{ borderTop: "1px solid var(--border)" }}>
-                  <td style={td}>
-                    <Link href={`/afiliados/ofertas/${o.id}`} className="ce-link-accent" style={{ fontWeight: 600 }}>
+                <tr key={o.id}>
+                  <td>
+                    <Link href={`/afiliados/ofertas/${o.id}`} className="ce-link-accent ce-ofertas-nome">
                       {o.nome}
                     </Link>
-                    {o.origem === "produto" && (
-                      <span style={{ fontSize: 11, color: "var(--muted-foreground)", marginLeft: 6 }}>(sem Radar)</span>
-                    )}
+                    {o.origem === "produto" && <span className="ce-ofertas-nota">(sem Radar)</span>}
                   </td>
                   {colunas.map((c) => (
-                    <td
-                      key={c.id}
-                      style={c.numerica ? { ...td, textAlign: "right", fontVariantNumeric: "tabular-nums" } : td}
-                    >
+                    <td key={c.id} data-num={c.numerica ? "true" : undefined}>
                       {c.render ? c.render(o) : (c.valor(o) ?? "—")}
                     </td>
                   ))}

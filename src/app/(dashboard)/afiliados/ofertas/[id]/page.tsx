@@ -12,12 +12,12 @@ import {
   TIPO_BRIDGE_LABELS,
 } from "@/lib/afiliados"
 import { TIPO_AJUSTE_LABELS } from "@/lib/afiliados/ajustes"
-import { STATUS_ITEM_FILA_LABELS, STATUS_ITEM_FILA_TERMINAIS } from "@/lib/afiliados/fila"
+import { STATUS_ITEM_FILA_LABELS, despertarFilaAdiada } from "@/lib/afiliados/fila"
 import { faseDaOferta, FASE_OFERTA_LABELS } from "@/lib/afiliados/oferta-fase"
 import { carregarSopsDaOferta } from "@/lib/sops/afiliados"
-import { PageHeader, Surface, Badge, Button, EmptyState } from "@/components/ui/primitives"
+import { PageHeader, Surface, Badge, EmptyState } from "@/components/ui/primitives"
 import { AfiliadosMainNav } from "@/components/afiliados/afiliados-main-nav"
-import { usd, pct, corRoi } from "@/components/afiliados/painel-format"
+import { usd, pct, corRoi, dataPainel } from "@/components/afiliados/painel-format"
 import FilaClient from "../../fila/FilaClient"
 import SopsOfertaClient from "./SopsOfertaClient"
 import MudarFaseOferta from "./MudarFaseOferta"
@@ -39,23 +39,21 @@ type Aba = (typeof ABAS)[number]["id"]
 type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }
 
 const n = (v: { toString(): string } | number | null | undefined) => (v == null ? null : decimalNum(v))
-const dia = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "—")
+const dia = (d: Date | null | undefined) => (d ? dataPainel(d.toISOString()) : "—")
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null)
 
 function Dado({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div>
-      <p className="ce-kicker" style={{ fontSize: 10 }}>{label}</p>
-      <p style={{ fontSize: 14 }}>{children ?? "—"}</p>
+    <div className="ce-ficha-dado">
+      <p className="ce-painel-label">{label}</p>
+      <p>{children ?? "—"}</p>
     </div>
   )
 }
 
 function Grade({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: "var(--space-sm) var(--space-md)" }}>
-      {children}
-    </div>
+    <div className="ce-ficha-grade">{children}</div>
   )
 }
 
@@ -92,6 +90,7 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
   const nomeCampanha = new Map(campanhas.map((c) => [c.id, c.nomeCampanhaGoogleAds]))
   const alvoIds = [...campanhaIds, ...(oferta ? [oferta.id] : [])]
 
+  await despertarFilaAdiada(db)
   const [itensFila, vendas, ajustes, campanhaLogs] = await Promise.all([
     db.itemFila.findMany({ where: { alvoId: { in: alvoIds } }, orderBy: { createdAt: "desc" } }),
     produto
@@ -104,7 +103,7 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
     db.ajusteCampanha.findMany({ where: { campanhaId: { in: campanhaIds } }, orderBy: { data: "desc" } }),
     db.campanhaStatusLog.findMany({ where: { campanhaId: { in: campanhaIds } }, orderBy: { data: "desc" } }),
   ])
-  const abertos = itensFila.filter((i) => !(STATUS_ITEM_FILA_TERMINAIS as readonly string[]).includes(i.status))
+  const abertos = itensFila.filter((i) => i.status === "ABERTO")
 
   const gasto = campanhas.reduce((acc, c) => acc + (n(c.gastoTotalAcumulado) ?? 0), 0)
   const receita = campanhas.reduce((acc, c) => acc + (n(c.receitaConfirmadaAcumulada) ?? 0), 0)
@@ -178,8 +177,8 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
             {produto && <OfertaFichaBotao acao="campanha" variant="primary">+ Campanha</OfertaFichaBotao>}
             {oferta && <OfertaFichaBotao acao="radar">Editar radar</OfertaFichaBotao>}
             {produto && (
-              <Link href={`/afiliados/produtos/${produto.id}`}>
-                <Button variant="ghost">Página do produto</Button>
+              <Link href={`/afiliados/produtos/${produto.id}`} className="ce-btn ce-btn-ghost">
+                Página do produto
               </Link>
             )}
           </>
@@ -211,7 +210,13 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
 
       <nav className="ce-persona-nav" aria-label="Seções da oferta" style={{ marginBottom: "var(--space-md)" }}>
         {ABAS.map((a) => (
-          <Link key={a.id} href={`/afiliados/ofertas/${id}?aba=${a.id}`} data-active={a.id === aba} className="ce-nav-tab">
+          <Link
+            key={a.id}
+            href={`/afiliados/ofertas/${id}?aba=${a.id}`}
+            data-active={a.id === aba}
+            aria-current={a.id === aba ? "page" : undefined}
+            className="ce-nav-tab"
+          >
             {a.label}
             {contagem[a.id] ? ` (${contagem[a.id]})` : ""}
           </Link>
@@ -222,8 +227,8 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-md)" }}>
           {oferta && (
             <Surface style={{ padding: "var(--space-md)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, gap: 8 }}>
-                <p className="ce-kicker">Radar — por que testar</p>
+              <div className="ce-ficha-bloco-head">
+                <h2 className="font-display">Radar — por que testar</h2>
                 <OfertaFichaBotao acao="radar">Editar</OfertaFichaBotao>
               </div>
               <Grade>
@@ -260,8 +265,8 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
           )}
           {produto ? (
             <Surface style={{ padding: "var(--space-md)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, gap: 8 }}>
-                <p className="ce-kicker">Operação</p>
+              <div className="ce-ficha-bloco-head">
+                <h2 className="font-display">Operação</h2>
                 <OfertaFichaBotao acao="operacao">Editar</OfertaFichaBotao>
               </div>
               <Grade>
@@ -298,7 +303,9 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
           )}
           {(oferta?.observacoes || produto?.observacoes) && (
             <Surface style={{ padding: "var(--space-md)" }}>
-              <p className="ce-kicker" style={{ marginBottom: 8 }}>Observações</p>
+              <div className="ce-ficha-bloco-head">
+                <h2 className="font-display">Observações</h2>
+              </div>
               {oferta?.observacoes && <p style={{ fontSize: 13, whiteSpace: "pre-wrap" }}>{oferta.observacoes}</p>}
               {produto?.observacoes && <p style={{ fontSize: 13, whiteSpace: "pre-wrap", marginTop: 8 }}>{produto.observacoes}</p>}
             </Surface>
@@ -312,40 +319,40 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
             <p>Nenhuma campanha.{produto ? " Crie a primeira na ficha do produto." : ""}</p>
           </EmptyState>
         ) : (
-          <Surface className="ce-data-table">
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <Surface className="ce-ofertas-scroll">
+            <table className="ce-ofertas-table" data-estatica="true">
               <thead>
-                <tr style={{ color: "var(--muted-foreground)", fontSize: 11, textAlign: "left" }}>
-                  <th style={{ padding: 8 }}>Campanha</th>
-                  <th style={{ padding: 8 }}>Status</th>
-                  <th style={{ padding: 8 }}>Geo</th>
-                  <th style={{ padding: 8 }}>Conta</th>
-                  <th style={{ padding: 8 }}>Página</th>
-                  <th style={{ padding: 8, textAlign: "right" }}>Gasto</th>
-                  <th style={{ padding: 8, textAlign: "right" }}>Comissão</th>
-                  <th style={{ padding: 8, textAlign: "right" }}>ROI</th>
+                <tr>
+                  <th scope="col">Campanha</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Geo</th>
+                  <th scope="col">Conta</th>
+                  <th scope="col">Página</th>
+                  <th scope="col" data-num="true">Gasto</th>
+                  <th scope="col" data-num="true">Comissão</th>
+                  <th scope="col" data-num="true">ROI</th>
                 </tr>
               </thead>
               <tbody>
                 {campanhas.map((c) => (
-                  <tr key={c.id} style={{ borderTop: "1px solid var(--border)" }}>
-                    <td style={{ padding: 8 }}>
-                      <Link href={`/afiliados/campanhas/${c.id}`} className="ce-link-accent">
+                  <tr key={c.id}>
+                    <td>
+                      <Link href={`/afiliados/campanhas/${c.id}`} className="ce-link-accent ce-ofertas-nome">
                         {c.nomeCampanhaGoogleAds}
                       </Link>
                     </td>
-                    <td style={{ padding: 8 }}>
+                    <td>
                       {STATUS_OPERACIONAL_LABELS[c.status]}
                       {c.motivoEncerramento && (
-                        <span style={{ fontSize: 11, color: "var(--muted-foreground)" }}> · {MOTIVO_ENCERRAMENTO_LABELS[c.motivoEncerramento]}</span>
+                        <span className="ce-ofertas-nota">· {MOTIVO_ENCERRAMENTO_LABELS[c.motivoEncerramento]}</span>
                       )}
                     </td>
-                    <td style={{ padding: 8 }}>{c.geo ?? "—"}</td>
-                    <td style={{ padding: 8 }}>{c.contaTrafego?.nome ?? c.nomeContaAds ?? "—"}</td>
-                    <td style={{ padding: 8 }}>{c.tipoBridge ? TIPO_BRIDGE_LABELS[c.tipoBridge] : "—"}</td>
-                    <td style={{ padding: 8, textAlign: "right" }}>{usd(n(c.gastoTotalAcumulado))}</td>
-                    <td style={{ padding: 8, textAlign: "right" }}>{usd(n(c.receitaConfirmadaAcumulada))}</td>
-                    <td style={{ padding: 8, textAlign: "right", color: corRoi(n(c.roiReal)) }}>{pct(n(c.roiReal))}</td>
+                    <td>{c.geo ?? "—"}</td>
+                    <td>{c.contaTrafego?.nome ?? c.nomeContaAds ?? "—"}</td>
+                    <td>{c.tipoBridge ? TIPO_BRIDGE_LABELS[c.tipoBridge] : "—"}</td>
+                    <td data-num="true">{usd(n(c.gastoTotalAcumulado))}</td>
+                    <td data-num="true">{usd(n(c.receitaConfirmadaAcumulada))}</td>
+                    <td data-num="true" style={{ color: corRoi(n(c.roiReal)) }}>{pct(n(c.roiReal))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -359,27 +366,27 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
             <p>Nenhuma venda registrada.</p>
           </EmptyState>
         ) : (
-          <Surface className="ce-data-table">
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <Surface className="ce-ofertas-scroll">
+            <table className="ce-ofertas-table" data-estatica="true">
               <thead>
-                <tr style={{ color: "var(--muted-foreground)", fontSize: 11, textAlign: "left" }}>
-                  <th style={{ padding: 8 }}>Data</th>
-                  <th style={{ padding: 8 }}>Status</th>
-                  <th style={{ padding: 8 }}>Campanha</th>
-                  <th style={{ padding: 8, textAlign: "right" }}>Venda</th>
-                  <th style={{ padding: 8, textAlign: "right" }}>Comissão</th>
+                <tr>
+                  <th scope="col">Data</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Campanha</th>
+                  <th scope="col" data-num="true">Venda</th>
+                  <th scope="col" data-num="true">Comissão</th>
                 </tr>
               </thead>
               <tbody>
                 {vendas.map((v) => (
-                  <tr key={v.id} style={{ borderTop: "1px solid var(--border)" }}>
-                    <td style={{ padding: 8 }}>{dia(v.data)}</td>
-                    <td style={{ padding: 8 }}>{STATUS_VENDA_LABELS[v.status]}</td>
-                    <td style={{ padding: 8 }}>
+                  <tr key={v.id}>
+                    <td data-num="true" style={{ textAlign: "left" }}>{dia(v.data)}</td>
+                    <td>{STATUS_VENDA_LABELS[v.status]}</td>
+                    <td>
                       {v.campanhaId ? nomeCampanha.get(v.campanhaId) ?? v.campanhaId : <Badge variant="warning">sem campanha</Badge>}
                     </td>
-                    <td style={{ padding: 8, textAlign: "right" }}>{usd(n(v.valorVenda))}</td>
-                    <td style={{ padding: 8, textAlign: "right" }}>{usd(n(v.valorComissao))}</td>
+                    <td data-num="true">{usd(n(v.valorVenda))}</td>
+                    <td data-num="true">{usd(n(v.valorComissao))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -477,10 +484,10 @@ function Historico({ eventos }: { eventos: Array<{ data: Date; tipo: string; tex
   const ordenados = [...eventos].sort((a, b) => b.data.getTime() - a.data.getTime())
   return (
     <Surface style={{ padding: "var(--space-md)" }}>
-      <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+      <ol className="ce-ficha-historico">
         {ordenados.map((e, i) => (
-          <li key={i} style={{ display: "grid", gridTemplateColumns: "96px 110px 1fr", gap: 8, fontSize: 13 }}>
-            <span style={{ color: "var(--muted-foreground)" }}>{e.data.toISOString().slice(0, 10)}</span>
+          <li key={i}>
+            <time dateTime={e.data.toISOString()}>{dia(e.data)}</time>
             <span><Badge variant="outline">{e.tipo}</Badge></span>
             <span>{e.texto}</span>
           </li>

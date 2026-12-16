@@ -28,12 +28,12 @@ type Item = {
 }
 
 const PRIORIDADE_COR: Record<string, string> = {
-  ALTA: "var(--destructive)",
-  MEDIA: "var(--warning, #d97706)",
+  ALTA: "var(--danger)",
+  MEDIA: "var(--warning)",
   BAIXA: "var(--muted-foreground)",
 }
 
-export default function FilaClient({ itens }: { itens: Item[] }) {
+export default function FilaClient({ itens, embutida = false }: { itens: Item[]; embutida?: boolean }) {
   const router = useRouter()
   const [confirmando, setConfirmando] = useState<Item | null>(null)
   const [comAjuste, setComAjuste] = useState(false)
@@ -101,35 +101,35 @@ export default function FilaClient({ itens }: { itens: Item[] }) {
   return (
     <>
       {error && <p style={{ color: "var(--destructive)", fontSize: 13, marginBottom: 12 }}>{error}</p>}
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {itens.map((item) => (
-          <Surface key={item.id} style={{ padding: "var(--space-md)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-              <div>
-                <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 4 }}>
-                  <span style={{ fontWeight: 700, color: PRIORIDADE_COR[item.prioridade] || undefined, fontSize: 12 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: embutida ? 0 : 12 }}>
+        {itens.map((item) => {
+          const conteudo = (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+              <div style={{ flex: "1 1 16rem", minWidth: 0 }}>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 4, flexWrap: "wrap" }}>
+                  <span className="font-mono" style={{ fontWeight: 700, color: PRIORIDADE_COR[item.prioridade] || undefined, fontSize: "var(--text-xs)", letterSpacing: "0.06em" }}>
                     {PRIORIDADE_FILA_LABELS[item.prioridade] || item.prioridade}
                   </span>
-                  <span style={{ fontSize: 12, color: "var(--muted-foreground)" }}>
+                  <span style={{ fontSize: "var(--text-xs)", color: "var(--muted-foreground)" }}>
                     {TIPO_ALVO_FILA_LABELS[item.tipoAlvo] || item.tipoAlvo} · {item.regra}
                   </span>
-                  <span style={{ fontSize: 11, color: "var(--muted-foreground)" }}>{formatDate(new Date(item.createdAt))}</span>
+                  <span style={{ fontSize: "var(--text-xs)", color: "var(--muted-foreground)" }}>{formatDate(new Date(item.createdAt))}</span>
                 </div>
-                <p style={{ fontSize: 13, marginBottom: 4 }}>{item.resumo}</p>
+                <p style={{ fontSize: "var(--text-sm)", marginBottom: 4 }}>{item.resumo}</p>
                 {item.sop && (
-                  <p style={{ fontSize: 12, marginBottom: 4 }}>
-                    <Link href={item.sop.href} className="ce-link-accent">📋 SOP recomendado: {item.sop.titulo}</Link>
+                  <p style={{ fontSize: "var(--text-xs)", marginBottom: 4 }}>
+                    <Link href={item.sop.href} className="ce-link-accent">SOP recomendado: {item.sop.titulo}</Link>
                   </p>
                 )}
                 <Link
                   href={item.tipoAlvo === "CAMPANHA" ? `/afiliados/campanhas/${item.alvoId}` : "/afiliados/radar"}
                   className="ce-link-accent"
-                  style={{ fontSize: 12 }}
+                  style={{ fontSize: "var(--text-xs)" }}
                 >
                   {item.alvoLabel} →
                 </Link>
               </div>
-              <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <Button variant="ghost" disabled={saving === item.id} onClick={() => acao(item, { acao: "adiar" })}>
                   Adiar
                 </Button>
@@ -141,8 +141,17 @@ export default function FilaClient({ itens }: { itens: Item[] }) {
                 </Button>
               </div>
             </div>
-          </Surface>
-        ))}
+          )
+          return embutida ? (
+            <div key={item.id} style={{ padding: "var(--space-md) 0", borderTop: "1px solid var(--border)" }}>
+              {conteudo}
+            </div>
+          ) : (
+            <Surface key={item.id} style={{ padding: "var(--space-md)" }}>
+              {conteudo}
+            </Surface>
+          )
+        })}
       </div>
 
       {confirmando && (
