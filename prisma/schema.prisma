@@ -1444,6 +1444,7 @@ model ItemFila {
   resumo      String         @db.Text
   evidencia   Json?          // ex.: checkoutsCount vs. gate mínimo no teto de teste
   status      StatusItemFila @default(ABERTO)
+  adiadoAte   DateTime? // prazo do Adiar; nulo = sem relógio (desperta na leitura)
   resolvidoEm DateTime?
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt

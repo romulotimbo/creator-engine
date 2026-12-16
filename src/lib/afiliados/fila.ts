@@ -26,6 +26,35 @@ export const PRIORIDADE_FILA_LABELS: Record<string, string> = {
 /** Estados terminais — regra pode gerar novo item para o mesmo alvo depois disso. */
 export const STATUS_ITEM_FILA_TERMINAIS = ["APLICADO", "DISPENSADO", "EXPIRADO"] as const
 
+/** Adiar esconde o item da fila ativa por 48 horas corridas, contadas no servidor. */
+export const PRAZO_ADIAR_MS = 48 * 60 * 60 * 1000
+
+export function adiadoAteDesde(agora: Date): Date {
+  return new Date(agora.getTime() + PRAZO_ADIAR_MS)
+}
+
+/**
+ * Promove a ABERTO todo ADIADO sem prazo ou com prazo já vencido.
+ * Chamado no início de cada leitura da fila ativa — não há cron.
+ */
+export async function despertarFilaAdiada(
+  client: {
+    itemFila: {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      updateMany: (args: any) => Promise<unknown>
+    }
+  },
+  now: Date = new Date(),
+): Promise<void> {
+  await client.itemFila.updateMany({
+    where: {
+      status: "ADIADO",
+      OR: [{ adiadoAte: null }, { adiadoAte: { lte: now } }],
+    },
+    data: { status: "ABERTO", adiadoAte: null },
+  })
+}
+
 export const REGRA_TESTE_TETO = "teste.tetoComissao"
 
 export async function alvosComTetoDecidido(
@@ -81,8 +110,9 @@ const ajusteConfirmSchema = z.object({
  * Ação do operador sobre um ItemFila: confirmar (→ APLICADO, opcionalmente
  * criando um ou mais `AjusteCampanha` com o(s) valor(es) real(is) aplicado(s)
  * — um item que empacota geo+dispositivo pode gerar um ajuste por segmento
- * confirmado, todos referenciando o mesmo `itemFilaId`), adiar (→ ADIADO) ou
- * dispensar (→ DISPENSADO). O formato singular (`tipoAjuste`/`valorAplicado`)
+ * confirmado, todos referenciando o mesmo `itemFilaId`), adiar (→ ADIADO por
+ * 48h, prazo calculado no servidor) ou dispensar (→ DISPENSADO). O formato
+ * singular (`tipoAjuste`/`valorAplicado`)
  * é açúcar sintático para `ajustes: [um item]` — o backend sempre trabalha
  * com a lista.
  */

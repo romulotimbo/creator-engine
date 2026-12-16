@@ -1,5 +1,13 @@
 import { describe, it, expect, vi } from "vitest"
-import { alvosComTetoDecidido, criarItemFilaComDedup, expirarFilaCampanhas, itemFilaAcaoSchema } from "./fila"
+import {
+  PRAZO_ADIAR_MS,
+  adiadoAteDesde,
+  alvosComTetoDecidido,
+  criarItemFilaComDedup,
+  despertarFilaAdiada,
+  expirarFilaCampanhas,
+  itemFilaAcaoSchema,
+} from "./fila"
 
 type FakeItem = {
   id: string
@@ -124,6 +132,10 @@ describe("itemFilaAcaoSchema", () => {
     expect(() => itemFilaAcaoSchema.parse({ acao: "dispensar", motivo: "não aplicável" })).not.toThrow()
   })
 
+  it("descarta duração enviada pelo cliente no adiar", () => {
+    expect(itemFilaAcaoSchema.parse({ acao: "adiar", horas: 1 })).toEqual({ acao: "adiar" })
+  })
+
   it("confirmar sem ajuste não exige valorAplicado", () => {
     expect(() => itemFilaAcaoSchema.parse({ acao: "confirmar" })).not.toThrow()
   })
@@ -146,6 +158,92 @@ describe("alvosComTetoDecidido", () => {
     const set = await alvosComTetoDecidido(client, ["c1", "c2"])
     expect(set.has("c1")).toBe(true)
     expect(set.has("c2")).toBe(false)
+  })
+})
+
+describe("adiadoAteDesde", () => {
+  it("recomeça 48h a partir do clique", () => {
+    const primeiro = new Date("2026-12-15T12:00:00.000Z")
+    const segundo = new Date("2026-12-17T15:30:00.000Z")
+    expect(adiadoAteDesde(primeiro).getTime() - primeiro.getTime()).toBe(PRAZO_ADIAR_MS)
+    expect(adiadoAteDesde(segundo).getTime() - segundo.getTime()).toBe(PRAZO_ADIAR_MS)
+    expect(adiadoAteDesde(segundo).getTime()).not.toBe(adiadoAteDesde(primeiro).getTime())
+  })
+})
+
+describe("despertarFilaAdiada", () => {
+  type Row = { id: string; status: string; adiadoAte: Date | null }
+
+  function banco(rows: Row[]) {
+    return {
+      itemFila: {
+        updateMany: async ({
+          where,
+          data,
+        }: {
+          where: { status: string; OR: Array<{ adiadoAte: null } | { adiadoAte: { lte: Date } }> }
+          data: { status: string; adiadoAte: null }
+        }) => {
+          for (const row of rows) {
+            if (row.status !== where.status) continue
+            const venceu = where.OR.some((clause) =>
+              clause.adiadoAte === null
+                ? row.adiadoAte == null
+                : row.adiadoAte != null && row.adiadoAte.getTime() <= clause.adiadoAte.lte.getTime(),
+            )
+            if (venceu) {
+              row.status = data.status
+              row.adiadoAte = data.adiadoAte
+            }
+          }
+        },
+      },
+      rows,
+    }
+  }
+
+  it("desperta vencido e sem prazo; futuro permanece ADIADO", async () => {
+    const now = new Date("2026-12-15T15:00:00.000Z")
+    const { itemFila, rows } = banco([
+      { id: "vencido", status: "ADIADO", adiadoAte: new Date("2026-12-15T14:59:00.000Z") },
+      { id: "exato", status: "ADIADO", adiadoAte: now },
+      { id: "sem-prazo", status: "ADIADO", adiadoAte: null },
+      { id: "futuro", status: "ADIADO", adiadoAte: new Date("2026-12-17T15:00:00.000Z") },
+      { id: "aberto", status: "ABERTO", adiadoAte: null },
+    ])
+    await despertarFilaAdiada({ itemFila }, now)
+    expect(rows.find((r) => r.id === "vencido")).toMatchObject({ status: "ABERTO", adiadoAte: null })
+    expect(rows.find((r) => r.id === "exato")).toMatchObject({ status: "ABERTO", adiadoAte: null })
+    expect(rows.find((r) => r.id === "sem-prazo")).toMatchObject({ status: "ABERTO", adiadoAte: null })
+    expect(rows.find((r) => r.id === "futuro")).toMatchObject({
+      status: "ADIADO",
+      adiadoAte: new Date("2026-12-17T15:00:00.000Z"),
+    })
+    expect(rows.find((r) => r.id === "aberto")).toMatchObject({ status: "ABERTO", adiadoAte: null })
+  })
+})
+
+describe("criarItemFilaComDedup com item adiado", () => {
+  it("não cria outro item enquanto o existente está ADIADO", async () => {
+    const { client, itens } = makeFakeDb()
+    const first = await criarItemFilaComDedup(client, {
+      tipoAlvo: "CAMPANHA",
+      alvoId: "c1",
+      regra: "teste.tetoComissao",
+      prioridade: "ALTA",
+      resumo: "Primeira vez",
+    })
+    itens.find((i) => i.id === first.itemId)!.status = "ADIADO"
+    const second = await criarItemFilaComDedup(client, {
+      tipoAlvo: "CAMPANHA",
+      alvoId: "c1",
+      regra: "teste.tetoComissao",
+      prioridade: "ALTA",
+      resumo: "Durante o prazo",
+    })
+    expect(second.created).toBe(false)
+    expect(second.itemId).toBe(first.itemId)
+    expect(itens).toHaveLength(1)
   })
 })
 

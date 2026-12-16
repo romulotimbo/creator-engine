@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { ofertaDecisaoSchema, decimalNum } from "@/lib/afiliados"
+import { despertarFilaAdiada } from "@/lib/afiliados/fila"
 import { calcularScoreOferta } from "@/lib/afiliados/scoring"
 import { recordDomainChange } from "@/lib/afiliados/domain-log"
 import type { Prisma } from "@prisma/client"
@@ -11,6 +12,7 @@ export async function GET() {
   const session = await auth()
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
+  await despertarFilaAdiada(db)
   const [ofertas, itensPrioridade] = await Promise.all([
     db.ofertaDecisao.findMany({
       include: {

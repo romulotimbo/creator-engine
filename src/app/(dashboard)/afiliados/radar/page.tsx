@@ -1,9 +1,11 @@
 import { db } from "@/lib/db"
 import { decimalNum } from "@/lib/afiliados"
+import { despertarFilaAdiada } from "@/lib/afiliados/fila"
 import { leituraTrafegoDeOferta, PRODUTO_LEITURA_SELECT } from "@/lib/afiliados/pausa-produto"
 import { RadarClient } from "./RadarClient"
 
 export default async function RadarPage() {
+  await despertarFilaAdiada(db)
   const [ofertas, itensPrioridade] = await Promise.all([
     db.ofertaDecisao.findMany({
       include: { produtosGerados: { select: PRODUTO_LEITURA_SELECT } },

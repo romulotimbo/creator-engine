@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation"
 import { db } from "@/lib/db"
 import { decimalNum } from "@/lib/afiliados"
+import { despertarFilaAdiada } from "@/lib/afiliados/fila"
 import { avaliarRitmoEntrega } from "@/lib/afiliados/regras/mensuracao-escala"
 import { DISPOSITIVOS_ACIONAVEIS } from "@/lib/afiliados/regras/segmento"
 import { CampanhaFichaClient, type CampanhaFichaData } from "./CampanhaFichaClient"
@@ -9,6 +10,7 @@ export default async function CampanhaFichaPage({ params }: { params: Promise<{ 
   const { id } = await params
   const inicioMes = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1))
 
+  await despertarFilaAdiada(db)
   const [campanha, itensFila, segmentosMes, ajustes] = await Promise.all([
     db.campanha.findUnique({
       where: { id },

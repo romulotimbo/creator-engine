@@ -68,7 +68,7 @@ Mecanismo canônico de decisão operacional pendente. O operador confirma, adia 
 _Avoid_: alerta, notificação, “decida agora” implícito, fila de publicação
 
 **ItemFila**:
-Unidade da Fila de Decisão. Aponta para uma Campanha (ou, no Radar, uma OfertaDecisao), com a regra que o gerou e um ciclo de vida (aberto, adiado, aplicado, dispensado, expirado).
+Unidade da Fila de Decisão. Aponta para uma Campanha (ou, no Radar, uma OfertaDecisao), com a regra que o gerou e um ciclo de vida (aberto, adiado, aplicado, dispensado, expirado). Adiar tira o item da fila ativa por 48 horas; o mesmo registro volta a aberto quando o prazo vence.
 _Avoid_: ticket, alerta, tarefa; misturar com Diagnóstico de Campanha (a leitura não é o pedido de ação)
 
 **Não-Reconciliado**:

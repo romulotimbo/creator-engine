@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@prisma/client"
 import { decimalNum } from "@/lib/afiliados"
 import { getLimiar } from "./limiares"
-import { STATUS_ITEM_FILA_TERMINAIS } from "./fila"
+import { despertarFilaAdiada } from "./fila"
 import { faseDaOferta, faseEhAtiva, type FaseOferta } from "./oferta-fase"
 import { rotinaDoSop, rotinaVencida, sopParaRegra } from "@/lib/sops/gatilho"
 
@@ -299,6 +299,7 @@ export async function carregarPainel(
     },
   })
 
+  await despertarFilaAdiada(client, agora)
   const [campanhas, vendasPeriodo, vendas90d, ultimosSnapshots, ofertas, produtosOrfaos, itensFila, naoReconciliados, vendasPendentesAntigas] =
     await Promise.all([
       client.campanha.findMany({
@@ -344,7 +345,7 @@ export async function carregarPainel(
         select: { id: true, nome: true, status: true, nextReviewAt: true, campanhas: { select: { id: true, status: true } } },
       }),
       client.itemFila.findMany({
-        where: { status: { notIn: [...STATUS_ITEM_FILA_TERMINAIS] } },
+        where: { status: "ABERTO" },
         orderBy: { createdAt: "desc" },
       }),
       client.campanhaNaoReconciliada.count({ where: { resolvidoEm: null } }),

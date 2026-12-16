@@ -1,15 +1,16 @@
 import { db } from "@/lib/db"
 import { PageHeader } from "@/components/ui/primitives"
 import { AfiliadosMainNav } from "@/components/afiliados/afiliados-main-nav"
-import { STATUS_ITEM_FILA_TERMINAIS } from "@/lib/afiliados/fila"
+import { despertarFilaAdiada } from "@/lib/afiliados/fila"
 import FilaClient from "./FilaClient"
 import { sopParaRegra } from "@/lib/sops/gatilho"
 
 const PRIORIDADE_ORDEM: Record<string, number> = { ALTA: 0, MEDIA: 1, BAIXA: 2 }
 
 export default async function FilaPage() {
+  await despertarFilaAdiada(db)
   const itens = await db.itemFila.findMany({
-    where: { status: { notIn: [...STATUS_ITEM_FILA_TERMINAIS] } },
+    where: { status: "ABERTO" },
     orderBy: { createdAt: "desc" },
   })
   itens.sort((a, b) => PRIORIDADE_ORDEM[a.prioridade] - PRIORIDADE_ORDEM[b.prioridade])

@@ -5,7 +5,7 @@ const { auth, db } = vi.hoisted(() => {
   const db = {
     campanha: { findUnique: vi.fn(), update: vi.fn(), create: vi.fn() },
     campanhaStatusLog: { create: vi.fn() },
-    itemFila: { findMany: vi.fn() },
+    itemFila: { findMany: vi.fn(), updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     produtoAfiliado: { findUnique: vi.fn(), update: vi.fn() },
     indiceCampanha: { create: vi.fn() },
     $transaction: vi.fn(),

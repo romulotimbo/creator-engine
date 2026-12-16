@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client"
 import { decimalNum } from "@/lib/afiliados"
-import { STATUS_ITEM_FILA_TERMINAIS } from "./fila"
+import { despertarFilaAdiada } from "./fila"
 import { faseDaOferta, GRUPOS_FASE, type FaseOferta } from "./oferta-fase"
 
 /**
@@ -88,6 +88,7 @@ export async function carregarOfertas(client: PrismaClient): Promise<LinhaOferta
     campanhas: { select: { id: true, status: true, gastoTotalAcumulado: true, receitaConfirmadaAcumulada: true } },
   } as const
 
+  await despertarFilaAdiada(client)
   const [ofertas, orfaos, itens] = await Promise.all([
     client.ofertaDecisao.findMany({
       select: {
@@ -115,7 +116,7 @@ export async function carregarOfertas(client: PrismaClient): Promise<LinhaOferta
     }),
     client.produtoAfiliado.findMany({ where: { ofertaDecisaoId: null }, select: produtoSelect }),
     client.itemFila.findMany({
-      where: { status: { notIn: [...STATUS_ITEM_FILA_TERMINAIS] } },
+      where: { status: "ABERTO" },
       select: { tipoAlvo: true, alvoId: true },
     }),
   ])
