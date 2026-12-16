@@ -29,8 +29,12 @@ O sistema MUST disponibilizar um endpoint e interface para upload de arquivos CS
 O sistema MUST calcular dinamicamente uma pontuação de 0 a 100 para cada oferta com base no EPC normalizado, baixa taxa de refund, tendência de tráfego (30d/60d/90d), valor de comissão e completude dos dados.
 
 #### Scenario: Recálculo de score ao alterar dados
-- **WHEN** os dados de uma oferta são alterados via formulário ou importação de CSV
-- **THEN** o sistema executa o algoritmo de scoring e atualiza a coluna `scoreCalculado` do registro.
+- **WHEN** os dados de uma oferta são alterados via formulário, importação de CSV ou projeção do leilão Keyword Planner
+- **THEN** o sistema executa o algoritmo de scoring e atualiza a coluna `scoreCalculado` do registro
+
+#### Scenario: Projeção que não escreve não recalcula
+- **WHEN** a carga do leilão guarda a foto mas não altera os campos de leilão da oferta (geo ambíguo ou arquivo mais antigo que o vigente)
+- **THEN** `scoreCalculado` permanece o valor anterior
 
 ### Requirement: Fluxo de Migração Go para Conta de Tráfego
 O sistema MUST permitir que uma oferta aprovada no Radar ("Go!") seja associada a uma `ContaTrafego`, criando automaticamente um registro de `ProdutoAfiliado` (com chave estrangeira `ofertaDecisaoId`), vinculando-o em `ContaTrafegoProduto`, alterando o status da oferta para `EM_EXECUCAO` e registrando o motivo em `DecisionLogOferta`. `OfertaDecisao.statusDecisao = EM_EXECUCAO` SHALL ser terminal: nenhum fluxo SHALL mover a oferta de volta para `GARIMPO`/`ANALISE`/`APROVADO_TESTE` depois da conversão. `PAUSADO`/`DESCARTADO` SHALL permanecer válidos apenas antes da conversão (pré-`EM_EXECUCAO`). Keep/kill e pausa reversível pós-conversão vivem em `Campanha.status` e `ProdutoAfiliado.status`, nunca em `OfertaDecisao`.
@@ -138,6 +142,8 @@ O sistema SHALL gerar `ItemFila` de priorização de `OfertaDecisao` a partir da
 ### Requirement: Tabela do Radar com colunas promovidas e toggle de visibilidade
 A tabela do Radar SHALL expor, além das colunas atuais (Nome, Redes, Score, EPC, Comissão, Refund, Tendência 30d, CPC Ads, Status), as colunas: `completudeDados` (badge próprio, não embutido no Score), `vertical`, `geoPrioritario` com contagem de `geosPermitidos`, `volumeBuscaMensal`, `brandBiddingPermitido` (ícone), `nextReviewAt`, `diasDesdeCriacao` (idade a partir de `createdAt`), `saturacaoAfiliados`, `discoverySource`. O operador SHALL poder ligar/desligar colunas; a preferência persiste em `localStorage`. Completude, Score, Vertical, Geo, Volume, Brand bidding e Próxima revisão SHALL iniciar visíveis; Idade, Saturação e Origem SHALL iniciar ocultas.
 
+A tabela SHALL buscar por nome, rede, vertical e geo, e SHALL ordenar por qualquer coluna visível. O clique alterna crescente e decrescente. Valores vazios SHALL ficar sempre no fim. Clicar no nome da oferta SHALL abrir `/afiliados/ofertas/{id}`. Excluir e Go! SHALL continuar disponíveis na linha. O widget de estatística SHALL ser uma faixa compacta acima da tabela, não um painel que ocupe o lugar da lista.
+
 #### Scenario: Completude como coluna própria
 - **WHEN** uma oferta tem `completudeDados = PARCIAL`
 - **THEN** a tabela mostra um badge dedicado de completude — o texto não fica só dentro da célula de Score
@@ -153,6 +159,18 @@ A tabela do Radar SHALL expor, além das colunas atuais (Nome, Redes, Score, EPC
 #### Scenario: Volume baixo visível sem abrir ficha
 - **WHEN** `volumeBuscaMensal = 120` e a coluna está visível
 - **THEN** o valor aparece na linha da oferta
+
+#### Scenario: Busca por nome
+- **WHEN** o operador busca "Pineal"
+- **THEN** a tabela mostra só ofertas cujo nome, rede, vertical ou geo contém esse texto
+
+#### Scenario: Vazio vai para o fim
+- **WHEN** o operador ordena por volume e uma oferta não tem `volumeBuscaMensal`
+- **THEN** essa oferta fica depois das que têm volume, tanto na ordem crescente quanto na decrescente
+
+#### Scenario: Nome abre a ficha
+- **WHEN** o operador clica no nome da oferta na tabela do Radar
+- **THEN** a aplicação abre `/afiliados/ofertas/{id}` dessa oferta
 
 ### Requirement: Filtros da tabela alinhados às colunas novas
 A tabela do Radar SHALL permitir filtrar por `completudeDados`, `vertical` e combinação com os filtros já existentes de status/rede/revisão.
@@ -183,4 +201,30 @@ No formulário de cadastro/edição de `OfertaDecisao` (modal do Radar), o campo
 #### Scenario: Cancelar modal preserva rascunho anterior
 - **WHEN** o operador abre o modal, edita e fecha/cancela sem aplicar (se a UI oferecer cancelar)
 - **THEN** o rascunho do formulário permanece o que estava antes de abrir o modal
+
+### Requirement: Ações de lote no cabeçalho do Radar
+A página `/afiliados/radar` SHALL oferecer no cabeçalho importar CSV, criar oferta e domínios problemáticos. Essas ações SHALL NOT aparecer na ficha da oferta nem no Painel.
+
+#### Scenario: Importar CSV a partir do Radar
+- **WHEN** o operador abre `/afiliados/radar` e aciona importar CSV
+- **THEN** o modal de importação existente abre nessa página
+
+#### Scenario: Painel não é o lugar do CSV
+- **WHEN** o operador está no Painel
+- **THEN** a página não oferece importar CSV
+
+### Requirement: CPC Ads reflete a projeção do leilão vigente
+Depois que a projeção do leilão Keyword Planner grava `cpcMedioEsperado` e `volumeBuscaMensal`, a tabela do Radar SHALL exibir esses valores nas colunas já existentes (CPC Ads e volume). Projeção nula SHALL continuar aparecendo como ausência de dado de Ads, sem mostrar zero. Esta projeção é distinta da importação CSV: o CSV SHALL continuar sem remover CPC manual previamente cadastrado.
+
+#### Scenario: Oferta projetada com CPC
+- **WHEN** a projeção gravou `cpcMedioEsperado = 2.46` e a coluna CPC Ads está visível
+- **THEN** a linha dessa oferta mostra `2.46`
+
+#### Scenario: Projeção nula
+- **WHEN** a projeção gravou `cpcMedioEsperado` nulo
+- **THEN** a coluna CPC Ads mostra ausência de dado, o mesmo estado de uma oferta que nunca teve CPC
+
+#### Scenario: CSV não apaga o leilão projetado nem o manual
+- **WHEN** o operador importa o CSV de ofertas depois de uma projeção de leilão
+- **THEN** `cpcMinimo`, `cpcMaximo`, `cpcMedioEsperado`, `volumeBuscaMensal` e `keywordsPrioritarias` permanecem como estavam antes do CSV
 

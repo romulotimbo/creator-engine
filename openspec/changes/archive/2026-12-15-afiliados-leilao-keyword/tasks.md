@@ -22,4 +22,4 @@
 ## 5. Linguagem e carga da referência
 
 - [x] 5.1 `CONTEXT.md`: leilão de keyword do Radar, distinto de Termo e de Palavra-chave da campanha
-- [ ] 5.2 Rodar o script no JSON de referência e conferir uma oferta projetada, uma anulada por marca (Lulutox) e uma ambígua sem sobrescrever
+- [x] 5.2 Rodar o script no JSON de referência e conferir uma oferta projetada, uma anulada por marca (Lulutox) e uma ambígua sem sobrescrever
