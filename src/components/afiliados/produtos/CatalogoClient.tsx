@@ -13,6 +13,7 @@ import {
   PAPEL_CONTA_ADS_LABELS,
 } from "@/lib/afiliados"
 import { computeViabilidadeProduto } from "@/lib/afiliados/produto"
+import { ofertaIdDoProduto, urlCampanha } from "@/lib/afiliados/urls"
 import {
   PageHeader, Button, Input, Select, Field, FormError, Surface, EmptyState, Badge,
 } from "@/components/ui/primitives"
@@ -432,7 +433,7 @@ export default function CatalogoProdutosClient({ produtos: initial }: { produtos
                                       {(p.campanhas ?? []).map((c) => (
                                         <tr key={c.id}>
                                           <td style={{ padding: 4, maxWidth: "16rem", overflowWrap: "anywhere" }}>
-                                            <Link href={`/afiliados/campanhas/${c.id}`} style={{ color: "var(--primary)" }}>
+                                            <Link href={urlCampanha({ campanhaId: c.id, ofertaId: ofertaIdDoProduto(p) })} style={{ color: "var(--primary)" }}>
                                               {c.nomeCampanhaGoogleAds}
                                             </Link>
                                           </td>

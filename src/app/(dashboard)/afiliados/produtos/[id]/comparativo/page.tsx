@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { db } from "@/lib/db"
+import { ofertaIdDoProduto, urlCampanha } from "@/lib/afiliados/urls"
 import { decimalNum } from "@/lib/afiliados"
 import {
   ESTRATEGIA_CAMPANHA_LABELS,
@@ -43,7 +44,7 @@ export default async function ComparativoProdutoPage({ params }: { params: Promi
   const { id: produtoId } = await params
   const produto = await db.produtoAfiliado.findUnique({
     where: { id: produtoId },
-    select: { id: true, nome: true, slug: true },
+    select: { id: true, nome: true, slug: true, ofertaDecisaoId: true },
   })
   if (!produto) notFound()
 
@@ -125,7 +126,7 @@ export default async function ComparativoProdutoPage({ params }: { params: Promi
               <th style={thSticky}>Índice</th>
               {colunas.map((c) => (
                 <th key={c.id} style={th}>
-                  <Link href={`/afiliados/campanhas/${c.id}`} style={{ color: "var(--primary)", fontSize: "0.95rem" }}>
+                  <Link href={urlCampanha({ campanhaId: c.id, ofertaId: ofertaIdDoProduto(produto) })} style={{ color: "var(--primary)", fontSize: "0.95rem" }}>
                     {c.nome}
                   </Link>
                   <div style={{ fontWeight: 400, color: "var(--muted-foreground)", fontSize: 13, marginTop: 4, lineHeight: 1.45 }}>

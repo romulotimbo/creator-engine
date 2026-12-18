@@ -2634,3 +2634,104 @@ body.ce-crt-root:has(.ce-overdrive)::before {
   }
 }
 
+
+/* ─── Cápsula da oferta (afiliados-oferta-capsula) ───────────────────── */
+
+.ce-capsula-numeros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.ce-capsula-grupo {
+  flex: 1 1 22rem;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  background: var(--card);
+}
+
+.ce-capsula-grupo[data-campanha="true"] {
+  border-color: color-mix(in oklch, var(--primary) 45%, var(--border));
+}
+
+.ce-capsula-grupo-titulo {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  margin-bottom: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ce-capsula-grupo dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: var(--space-sm) var(--space-md);
+}
+
+.ce-capsula-grupo dt {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.ce-capsula-grupo dd {
+  font-size: var(--text-base);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ce-capsula-status {
+  display: flex;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: var(--space-sm);
+  font-size: 13px;
+}
+
+.ce-campanha-trilho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.ce-campanha-trilho nav ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 14px;
+}
+
+.ce-campanha-trilho nav li + li::before {
+  content: "›";
+  margin-right: 6px;
+  color: var(--muted-foreground);
+}
+
+.ce-campanha-trilho-titulo {
+  font-weight: 700;
+}
+
+.ce-campanha-seletor {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: 13px;
+}
+
+.ce-campanha-seletor select {
+  min-height: 40px;
+  max-width: min(28rem, 70vw);
+}

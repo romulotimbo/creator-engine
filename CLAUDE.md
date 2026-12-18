@@ -396,6 +396,12 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   regras da Fila decidem só pelo confirmado.
 - **Oferta (UI)** = `OfertaDecisao` + `ProdutoAfiliado` + campanhas; fase derivada em
   `src/lib/afiliados/oferta-fase.ts` (nunca gravada). Lista em `src/lib/afiliados/ofertas.ts`.
+- **Cápsula da oferta** (change `afiliados-oferta-capsula`): `ofertas/[id]/layout.tsx` monta cabeçalho,
+  ações, números (oferta + campanha aberta, com a parte do gasto) e abas (`?aba=`); dados via
+  `carregarCapsulaOferta` (`React.cache`, `oferta-capsula-loader.ts`). A campanha abre **dentro** da
+  oferta em `/afiliados/ofertas/[id]/campanhas/[campanhaId]` (trilho + seletor entre campanhas);
+  `[id]` = `OfertaDecisao` ou, sem Radar, o produto (`urls.ts:ofertaIdDoProduto`). URL errada →
+  redirect para a canônica; `/afiliados/campanhas/[id]` só redireciona. Montar links com `urlCampanha()`.
 - **Ciclo de status** (`src/lib/afiliados/pausa-produto.ts`): última campanha fora do ar pausa o
   produto (`pausaOrigem=AUTOMATICA`); reativar campanha reativa produto só se a pausa foi
   automática (manual → 422). `ProdutoStatusLog` registra tudo.

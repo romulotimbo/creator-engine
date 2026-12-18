@@ -7,6 +7,7 @@ import { ModalMigrarCampanha } from "@/components/afiliados/modal-migrar-campanh
 import { Button, Field, FormActions, FormError, Input, Modal, ModalHeader, Select } from "@/components/ui/primitives"
 import { STATUS_PRODUTO_LABELS } from "@/lib/afiliados"
 import { apiUrl } from "@/lib/api-url"
+import { urlCampanha } from "@/lib/afiliados/urls"
 
 export type ProdutoOperacao = {
   id: string
@@ -39,10 +40,13 @@ function useFicha() {
 }
 
 export function OfertaFichaProvider({
+  ofertaId,
   oferta,
   produto,
   children,
 }: {
+  /** Id canônico da oferta na URL (OfertaDecisao ou produto sem Radar). */
+  ofertaId: string
   oferta: OfertaFormData | null
   produto: ProdutoOperacao | null
   children: ReactNode
@@ -76,7 +80,7 @@ export function OfertaFichaProvider({
       )}
       {acao === "operacao" && produto && <ModalOperacao produto={produto} onClose={fechar} onSuccess={salvo} />}
       {acao === "campanha" && produto && (
-        <ModalCampanha produtoId={produto.id} onClose={fechar} onCreated={(id) => router.push(`/afiliados/campanhas/${id}`)} />
+        <ModalCampanha produtoId={produto.id} onClose={fechar} onCreated={(id) => router.push(urlCampanha({ campanhaId: id, ofertaId }))} />
       )}
     </FichaCtx.Provider>
   )

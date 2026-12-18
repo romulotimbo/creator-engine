@@ -1,5 +1,6 @@
 "use client"
 
+import { ofertaIdDoProduto, urlCampanha } from "@/lib/afiliados/urls"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
@@ -235,7 +236,7 @@ export default function ProdutoFicha({ produto }: { produto: FichaProduto | null
       setCampanhaNome("")
       setCampanhaGeo("")
       setBaseline(JSON.stringify({ ...fields(), campanhaNome: "", campanhaGeo: "" }))
-      router.push(`/afiliados/campanhas/${b.id}`)
+      router.push(produto ? urlCampanha({ campanhaId: b.id, ofertaId: ofertaIdDoProduto(produto) }) : `/afiliados/campanhas/${b.id}`)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Não foi possível criar a campanha. Tente de novo.")
     } finally {

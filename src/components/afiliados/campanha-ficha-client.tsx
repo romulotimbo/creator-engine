@@ -15,10 +15,9 @@ import type { SnapshotGastoFicha } from "@/lib/afiliados/snapshot-lista"
 import { PRIORIDADE_FILA_LABELS } from "@/lib/afiliados/fila"
 import { ORIGEM_AJUSTE_LABELS, TIPO_AJUSTE_LABELS } from "@/lib/afiliados/ajustes"
 import { formatDate } from "@/lib/utils"
-import { AfiliadosMainNav } from "@/components/afiliados/afiliados-main-nav"
 import { CampanhaIndicesPanel } from "@/components/afiliados/campanha-indices-panel"
 import {
-  PageHeader, Button, Input, Select, Field, FormError, FormActions, Surface,
+  Button, Input, Select, Field, FormError, FormActions, Surface,
 } from "@/components/ui/primitives"
 import { ObservacoesEditorModal, ObservacoesEntry } from "@/components/afiliados/observacoes-editor-modal"
 
@@ -339,23 +338,14 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
 
   return (
     <div>
-      <PageHeader
-        kicker="Afiliados"
-        title={initial.nomeCampanhaGoogleAds}
-        description={`Campanha de ${initial.produto.nome}`}
-      />
-      <AfiliadosMainNav
-        acoes={
-          <>
-            <Link href={`/afiliados/produtos/${initial.produto.id}`} className="ce-btn ce-btn-ghost ce-afiliados-acao">
-              Página do produto
-            </Link>
-            <Link href="/afiliados/produtos" className="ce-btn ce-btn-ghost ce-afiliados-acao">
-              Catálogo
-            </Link>
-          </>
-        }
-      />
+      <div className="ce-ficha-bloco-head">
+        <h2 className="font-display">Campanha {initial.nomeCampanhaGoogleAds}</h2>
+        {initial.linkPainelGoogleAds && (
+          <a href={initial.linkPainelGoogleAds} className="ce-btn ce-btn-ghost ce-afiliados-acao" target="_blank" rel="noreferrer">
+            Abrir no Google Ads
+          </a>
+        )}
+      </div>
 
       <section className="ce-decisao" aria-labelledby="decisao-titulo">
         <h2 id="decisao-titulo" className="ce-ficha-section">Decisão</h2>

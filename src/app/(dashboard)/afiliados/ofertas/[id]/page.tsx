@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { db } from "@/lib/db"
 import {
   decimalNum,
@@ -7,40 +7,27 @@ import {
   STATUS_OPERACIONAL_LABELS,
   STATUS_PRODUTO_LABELS,
   STATUS_VENDA_LABELS,
-  PLATAFORMA_AFILIADO_LABELS,
   MOTIVO_ENCERRAMENTO_LABELS,
   TIPO_BRIDGE_LABELS,
 } from "@/lib/afiliados"
 import { TIPO_AJUSTE_LABELS } from "@/lib/afiliados/ajustes"
-import { STATUS_ITEM_FILA_LABELS, despertarFilaAdiada } from "@/lib/afiliados/fila"
-import { faseDaOferta, FASE_OFERTA_LABELS } from "@/lib/afiliados/oferta-fase"
+import { STATUS_ITEM_FILA_LABELS } from "@/lib/afiliados/fila"
+import { carregarCapsulaOferta, resolverOfertaId } from "@/lib/afiliados/oferta-capsula-loader"
+import { urlCampanha, urlOferta } from "@/lib/afiliados/urls"
 import { carregarSopsDaOferta } from "@/lib/sops/afiliados"
-import { PageHeader, Surface, Badge, EmptyState } from "@/components/ui/primitives"
-import { AfiliadosMainNav } from "@/components/afiliados/afiliados-main-nav"
+import { Surface, Badge, EmptyState } from "@/components/ui/primitives"
 import { usd, pct, corRoi, dataPainel } from "@/components/afiliados/painel-format"
 import FilaClient from "../../fila/FilaClient"
 import SopsOfertaClient from "./SopsOfertaClient"
-import MudarFaseOferta from "./MudarFaseOferta"
-import { OfertaFichaBotao, OfertaFichaProvider, type ProdutoOperacao } from "./OfertaFichaAcoes"
-import type { OfertaFormData } from "@/components/afiliados/modal-oferta-form"
+import { OfertaFichaBotao } from "./OfertaFichaAcoes"
+import { abaDaOferta } from "@/lib/afiliados/oferta-capsula"
 
 export const dynamic = "force-dynamic"
-
-const ABAS = [
-  { id: "resumo", label: "Resumo" },
-  { id: "campanhas", label: "Campanhas" },
-  { id: "vendas", label: "Vendas" },
-  { id: "decisoes", label: "Decisões" },
-  { id: "sops", label: "SOPs" },
-  { id: "historico", label: "Histórico" },
-] as const
-type Aba = (typeof ABAS)[number]["id"]
 
 type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }
 
 const n = (v: { toString(): string } | number | null | undefined) => (v == null ? null : decimalNum(v))
 const dia = (d: Date | null | undefined) => (d ? dataPainel(d.toISOString()) : "—")
-const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null)
 
 function Dado({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -57,172 +44,38 @@ function Grade({ children }: { children: React.ReactNode }) {
   )
 }
 
+/** Conteúdo da aba da oferta; cabeçalho, números e abas vêm do layout (cápsula). */
 export default async function OfertaFichaPage({ params, searchParams }: Params) {
   const { id } = await params
   const abaParam = (await searchParams).aba
-  const aba: Aba = (ABAS.some((a) => a.id === abaParam) ? abaParam : "resumo") as Aba
+  const aba = abaDaOferta(abaParam)
 
-  const produtoInclude = {
-    campanhas: {
-      include: { contaTrafego: { select: { nome: true, slug: true } } },
-      orderBy: { createdAt: "desc" as const },
-    },
-    statusLogs: { orderBy: { data: "desc" as const } },
-  }
+  const canonico = await resolverOfertaId(id)
+  if (!canonico) notFound()
+  if (canonico !== id) redirect(urlOferta(canonico, abaParam ? aba : undefined))
 
-  const oferta = await db.ofertaDecisao.findUnique({
-    where: { id },
-    include: {
-      network: { select: { nome: true, prazoPagamentoDias: true } },
-      decisoes: { orderBy: { createdAt: "desc" } },
-      produtosGerados: { include: produtoInclude, take: 1 },
-    },
-  })
-  const produto =
-    oferta?.produtosGerados[0] ??
-    (oferta ? null : await db.produtoAfiliado.findFirst({ where: { id, ofertaDecisaoId: null }, include: produtoInclude }))
-  if (!oferta && !produto) notFound()
-
-  const nome = oferta?.nome ?? produto!.nome
-  const fase = faseDaOferta({ statusDecisao: oferta?.statusDecisao, produto })
-  const campanhas = produto?.campanhas ?? []
+  const { oferta, produto, nome, fase, campanhas, itensFila, abertos, ofertaId } = await carregarCapsulaOferta(id)
   const campanhaIds = campanhas.map((c) => c.id)
   const nomeCampanha = new Map(campanhas.map((c) => [c.id, c.nomeCampanhaGoogleAds]))
-  const alvoIds = [...campanhaIds, ...(oferta ? [oferta.id] : [])]
 
-  await despertarFilaAdiada(db)
-  const [itensFila, vendas, ajustes, campanhaLogs] = await Promise.all([
-    db.itemFila.findMany({ where: { alvoId: { in: alvoIds } }, orderBy: { createdAt: "desc" } }),
-    produto
+  const [vendas, ajustes, campanhaLogs] = await Promise.all([
+    produto && aba === "vendas"
       ? db.vendaAfiliado.findMany({
           where: { OR: [{ produtoId: produto.id }, { campanhaId: { in: campanhaIds } }] },
           orderBy: { data: "desc" },
           take: 200,
         })
       : Promise.resolve([]),
-    db.ajusteCampanha.findMany({ where: { campanhaId: { in: campanhaIds } }, orderBy: { data: "desc" } }),
-    db.campanhaStatusLog.findMany({ where: { campanhaId: { in: campanhaIds } }, orderBy: { data: "desc" } }),
+    aba === "historico"
+      ? db.ajusteCampanha.findMany({ where: { campanhaId: { in: campanhaIds } }, orderBy: { data: "desc" } })
+      : Promise.resolve([]),
+    aba === "historico"
+      ? db.campanhaStatusLog.findMany({ where: { campanhaId: { in: campanhaIds } }, orderBy: { data: "desc" } })
+      : Promise.resolve([]),
   ])
-  const abertos = itensFila.filter((i) => i.status === "ABERTO")
-
-  const gasto = campanhas.reduce((acc, c) => acc + (n(c.gastoTotalAcumulado) ?? 0), 0)
-  const receita = campanhas.reduce((acc, c) => acc + (n(c.receitaConfirmadaAcumulada) ?? 0), 0)
-  const roi = gasto > 0 ? (receita - gasto) / gasto : null
-
-  const contagem: Partial<Record<Aba, number>> = {
-    campanhas: campanhas.length,
-    vendas: vendas.length,
-    decisoes: abertos.length,
-  }
-
-  const ofertaForm: OfertaFormData | null = oferta
-    ? {
-        id: oferta.id,
-        nome: oferta.nome,
-        plataformas: oferta.plataformas,
-        vertical: oferta.vertical,
-        geoPrioritario: oferta.geoPrioritario,
-        comissaoValor: n(oferta.comissaoValor),
-        epcRede: n(oferta.epcRede),
-        refundPct: n(oferta.refundPct),
-        cvrRede: n(oferta.cvrRede),
-        cpcMinimo: n(oferta.cpcMinimo),
-        cpcMaximo: n(oferta.cpcMaximo),
-        cpcMedioEsperado: n(oferta.cpcMedioEsperado),
-        volumeBuscaMensal: oferta.volumeBuscaMensal,
-        brandBiddingPermitido: oferta.brandBiddingPermitido,
-        keywordsPrioritarias: oferta.keywordsPrioritarias,
-        statusDecisao: oferta.statusDecisao,
-        observacoes: oferta.observacoes,
-        networkId: oferta.networkId,
-        nextReviewAt: iso(oferta.nextReviewAt),
-        domainUsed: oferta.domainUsed,
-        termsVerifiedAt: iso(oferta.termsVerifiedAt),
-        discoverySource: oferta.discoverySource,
-        conversionPoint: oferta.conversionPoint,
-        tipoProduto: oferta.tipoProduto,
-        ltvEstimadoRebill: n(oferta.ltvEstimadoRebill),
-        saturacaoAfiliados: oferta.saturacaoAfiliados,
-        criterioPausa: oferta.criterioPausa,
-        criterioEscala: oferta.criterioEscala,
-      }
-    : null
-
-  const produtoOp: ProdutoOperacao | null = produto
-    ? {
-        id: produto.id,
-        status: produto.status,
-        comissaoValor: n(produto.comissaoValor),
-        budgetTesteAlocado: n(produto.budgetTesteAlocado),
-        cpaAlvoBreakeven: n(produto.cpaAlvoBreakeven),
-        dataInicioTeste: iso(produto.dataInicioTeste),
-        domainUsed: produto.domainUsed,
-        linkLanding: produto.linkLanding,
-        linkCheckout: produto.linkCheckout,
-        criterioPausa: produto.criterioPausa,
-        criterioEscala: produto.criterioEscala,
-      }
-    : null
 
   return (
-    <OfertaFichaProvider oferta={ofertaForm} produto={produtoOp}>
-    <div>
-      <PageHeader
-        kicker={`Afiliados · Oferta${oferta ? "" : " (produto sem Radar)"}`}
-        title={nome}
-        description={`${FASE_OFERTA_LABELS[fase]}${produto ? ` · ${PLATAFORMA_AFILIADO_LABELS[produto.plataformaAfil] ?? produto.plataformaAfil}` : ""}`}
-        actions={
-          <>
-            {produto && <OfertaFichaBotao acao="operacao">Editar operação</OfertaFichaBotao>}
-            {produto && <OfertaFichaBotao acao="campanha" variant="primary">+ Campanha</OfertaFichaBotao>}
-            {oferta && <OfertaFichaBotao acao="radar">Editar radar</OfertaFichaBotao>}
-            {produto && (
-              <Link href={`/afiliados/produtos/${produto.id}`} className="ce-btn ce-btn-ghost">
-                Página do produto
-              </Link>
-            )}
-          </>
-        }
-      />
-      <AfiliadosMainNav />
-
-      <div className="ce-animate-in" style={{ display: "flex", gap: 24, flexWrap: "wrap", marginBottom: "var(--space-md)" }}>
-        <Badge variant={fase === "ESCALA" ? "default" : "secondary"}>{FASE_OFERTA_LABELS[fase]}</Badge>
-        {produto && (
-          <span style={{ fontSize: 13 }}>
-            Produto: <strong>{STATUS_PRODUTO_LABELS[produto.status]}</strong>
-            {produto.pausaOrigem && produto.status !== "ATIVO" && (
-              <span style={{ color: "var(--muted-foreground)" }}>
-                {" "}
-                ({produto.pausaOrigem === "AUTOMATICA" ? "pausa automática — religar uma campanha reativa" : "pausa manual — reative a oferta antes de religar campanhas"})
-              </span>
-            )}
-          </span>
-        )}
-        {oferta && !produto && oferta.statusDecisao !== "EM_EXECUCAO" && (
-          <MudarFaseOferta ofertaId={oferta.id} statusAtual={oferta.statusDecisao} />
-        )}
-        <span style={{ fontSize: 13 }}>
-          Gasto <strong>{usd(gasto)}</strong> · Comissão aprovada <strong>{usd(receita)}</strong> · ROI confirmado{" "}
-          <strong style={{ color: corRoi(roi) }}>{pct(roi)}</strong>
-        </span>
-      </div>
-
-      <nav className="ce-persona-nav" aria-label="Seções da oferta" style={{ marginBottom: "var(--space-md)" }}>
-        {ABAS.map((a) => (
-          <Link
-            key={a.id}
-            href={`/afiliados/ofertas/${id}?aba=${a.id}`}
-            data-active={a.id === aba}
-            aria-current={a.id === aba ? "page" : undefined}
-            className="ce-nav-tab"
-          >
-            {a.label}
-            {contagem[a.id] ? ` (${contagem[a.id]})` : ""}
-          </Link>
-        ))}
-      </nav>
-
+    <>
       {aba === "resumo" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-md)" }}>
           {oferta && (
@@ -316,7 +169,7 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
       {aba === "campanhas" &&
         (campanhas.length === 0 ? (
           <EmptyState>
-            <p>Nenhuma campanha.{produto ? " Crie a primeira na ficha do produto." : ""}</p>
+            <p>Nenhuma campanha.{produto ? " Crie a primeira em + Campanha." : ""}</p>
           </EmptyState>
         ) : (
           <Surface className="ce-ofertas-scroll">
@@ -337,7 +190,7 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
                 {campanhas.map((c) => (
                   <tr key={c.id}>
                     <td>
-                      <Link href={`/afiliados/campanhas/${c.id}`} className="ce-link-accent ce-ofertas-nome">
+                      <Link href={urlCampanha({ campanhaId: c.id, ofertaId })} className="ce-link-accent ce-ofertas-nome">
                         {c.nomeCampanhaGoogleAds}
                       </Link>
                     </td>
@@ -468,8 +321,7 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
           ]}
         />
       )}
-    </div>
-    </OfertaFichaProvider>
+    </>
   )
 }
 
