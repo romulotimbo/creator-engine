@@ -916,6 +916,24 @@ a.ce-painel-status-row:hover {
   list-style: none;
 }
 
+.ce-painel-saude-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+}
+
+.ce-painel-acao-mini {
+  padding: 0.2rem 0.55rem;
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+}
+
+.ce-painel-acao-erro {
+  color: var(--danger);
+  font-size: var(--text-xs);
+}
+
 .ce-painel-scroll { overflow-x: auto; }
 
 .ce-painel-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }

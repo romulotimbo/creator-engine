@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import {
   agregarRetorno,
+  atividadeMaisRecente,
   calcularTaxaAprovacao,
   gastoAposPausa,
   intervaloPeriodo,
@@ -115,6 +116,48 @@ describe("saúde dos dados", () => {
     expect(snapshotAtrasado({ ...base, status: "TESTANDO" }, d("2026-12-08"), agora)).toBe(true)
     expect(snapshotAtrasado({ ...base, status: "PAUSADO" }, d("2026-12-01"), agora)).toBe(false)
     expect(snapshotAtrasado({ ...base, status: "ESCALANDO", dataInicio: d("2026-12-10") }, null, agora)).toBe(false)
+  })
+})
+
+describe("atividade mais recente (snapshot × índice)", () => {
+  const d = (s: string) => new Date(`${s}T00:00:00Z`)
+  const dia = (x: { data: Date } | null) => x?.data.toISOString().slice(0, 10)
+
+  it("só snapshot, só índice, nenhum", () => {
+    expect(atividadeMaisRecente(d("2026-12-15"), null)).toEqual({ data: d("2026-12-15"), origem: "snapshot" })
+    expect(atividadeMaisRecente(null, new Date("2026-12-17T15:00:00Z"))).toEqual({ data: d("2026-12-17"), origem: "indice" })
+    expect(atividadeMaisRecente(null, null)).toBeNull()
+  })
+
+  it("vence a data maior; empate fica com o snapshot", () => {
+    expect(atividadeMaisRecente(d("2026-12-15"), new Date("2026-12-17T15:00:00Z"))?.origem).toBe("indice")
+    expect(atividadeMaisRecente(d("2026-12-17"), new Date("2026-12-15T15:00:00Z"))?.origem).toBe("snapshot")
+    expect(atividadeMaisRecente(d("2026-12-17"), new Date("2026-12-17T15:00:00Z"))?.origem).toBe("snapshot")
+  })
+
+  it("capturadaEm vira o dia civil de São Paulo", () => {
+    // 17/12 02:30 UTC = 16/12 23:30 em São Paulo
+    expect(dia(atividadeMaisRecente(null, new Date("2026-12-17T02:30:00Z")))).toBe("2026-12-16")
+  })
+
+  describe("cenários da spec (hoje = 18/12)", () => {
+    const agora = new Date("2026-12-18T15:00:00Z")
+    const base = { dataInicio: d("2026-11-01"), createdAt: d("2026-11-01") }
+    const atrasado = (status: string, snap: Date | null, indice: Date | null) =>
+      snapshotAtrasado({ ...base, status }, atividadeMaisRecente(snap, indice)?.data ?? null, agora)
+
+    it("índice em 17/12 tira do alerta", () => {
+      expect(atrasado("TESTANDO", d("2026-12-15"), new Date("2026-12-17T14:00:00Z"))).toBe(false)
+    })
+
+    it("índice em 15/12 não esconde ingestão parada", () => {
+      expect(atrasado("ESCALANDO", d("2026-12-14"), new Date("2026-12-15T14:00:00Z"))).toBe(true)
+      expect(atividadeMaisRecente(d("2026-12-14"), new Date("2026-12-15T14:00:00Z"))?.origem).toBe("indice")
+    })
+
+    it("campanha pausada não entra", () => {
+      expect(atrasado("PAUSADO", d("2026-12-08"), null)).toBe(false)
+    })
   })
 })
 

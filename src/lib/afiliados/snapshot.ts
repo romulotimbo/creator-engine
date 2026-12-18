@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@prisma/client"
 import { recomputeProdutoRollups, recomputeCampanhaRollups, type ProdutoRollups } from "@/lib/afiliados/rollups"
 import { avaliarRegrasCampanha } from "@/lib/afiliados/regras"
-import { planejarGastoAcumulado } from "@/lib/afiliados/gasto-acumulado"
+import { acumuladoAntes, planejarGastoAcumulado } from "@/lib/afiliados/gasto-acumulado"
 import { decimalNum } from "@/lib/afiliados"
 
 export { GastoAcumuladoInvalidoError } from "@/lib/afiliados/gasto-acumulado"
@@ -17,6 +17,13 @@ export class CampanhaNotFoundError extends Error {
 
 export function startOfDayUtc(d: Date): Date {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()))
+}
+
+export class SnapshotDoDiaExistenteError extends Error {
+  constructor() {
+    super("Já existe leitura desta campanha hoje — nada a registrar como sem alteração.")
+    this.name = "SnapshotDoDiaExistenteError"
+  }
 }
 
 /** Hoje civil em America/Sao_Paulo, como Date UTC meia-noite. */
@@ -136,4 +143,81 @@ export async function upsertCampanhaGastoSnapshot(
     dataSnapshot,
     rollups,
   }
+}
+
+/**
+ * "Sem alteração" (afiliados-saude-sem-alteracao): o operador conferiu no Ads e
+ * nada mudou desde a última leitura. Grava o snapshot de HOJE (São Paulo) com o
+ * mesmo acumulado e zero de entrega no período — as regras leem as métricas da
+ * linha como do dia, então repetir as da véspera faria campanha parada parecer
+ * com tração. Nunca sobrescreve: se já há linha hoje, lança
+ * `SnapshotDoDiaExistenteError` sem escrever.
+ */
+export async function registrarSemAlteracao(
+  client: PrismaClient,
+  campanhaId: string,
+  now: Date = new Date(),
+): Promise<{ snapshotId: string; dataSnapshot: Date; gastoAcumulado: number; rollups: ProdutoRollups }> {
+  const campanha = await client.campanha.findUnique({
+    where: { id: campanhaId },
+    select: { id: true, produtoId: true },
+  })
+  if (!campanha) throw new CampanhaNotFoundError()
+
+  const dataSnapshot = todayInSaoPaulo(now)
+
+  const existing = await client.campanhaSnapshot.findUnique({
+    where: { campanhaId_dataSnapshot: { campanhaId, dataSnapshot } },
+    select: { id: true },
+  })
+  if (existing) throw new SnapshotDoDiaExistenteError()
+
+  const existentes = await client.campanhaSnapshot.findMany({
+    where: { campanhaId },
+    orderBy: { dataSnapshot: "asc" },
+    select: { dataSnapshot: true, gasto: true, gastoAcumulado: true },
+  })
+  const snaps = existentes.map((s) => ({
+    dataSnapshot: s.dataSnapshot,
+    gasto: s.gasto != null ? decimalNum(s.gasto) : null,
+    gastoAcumulado: s.gastoAcumulado != null ? decimalNum(s.gastoAcumulado) : null,
+  }))
+  const gastoAcumulado = acumuladoAntes(snaps, dataSnapshot)
+  // valida não-diminuição contra leitura manual posterior (não deveria haver: data = hoje)
+  const plano = planejarGastoAcumulado(snaps, dataSnapshot, gastoAcumulado)
+
+  let snapshotId: string
+  try {
+    const row = await client.campanhaSnapshot.create({
+      data: {
+        campanhaId,
+        dataSnapshot,
+        gasto: plano.gasto,
+        gastoAcumulado,
+        impressoes: 0,
+        cliques: 0,
+        conversoes: 0,
+      },
+      select: { id: true },
+    })
+    snapshotId = row.id
+  } catch (e) {
+    // corrida com a ingestão: a linha do dia apareceu entre a checagem e a escrita
+    if ((e as { code?: string }).code === "P2002") throw new SnapshotDoDiaExistenteError()
+    throw e
+  }
+
+  const ultima = existentes.length ? existentes[existentes.length - 1].dataSnapshot : null
+  if (!ultima || dataSnapshot >= ultima) {
+    await client.campanha.update({
+      where: { id: campanhaId },
+      data: { dataUltimaAtualizacao: dataSnapshot },
+    })
+  }
+
+  const rollups = await recomputeProdutoRollups(client, campanha.produtoId)
+  await recomputeCampanhaRollups(client, campanhaId)
+  await avaliarRegrasCampanha(client, campanhaId)
+
+  return { snapshotId, dataSnapshot, gastoAcumulado, rollups }
 }

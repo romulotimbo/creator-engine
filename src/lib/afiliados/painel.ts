@@ -4,6 +4,7 @@ import { getLimiar } from "./limiares"
 import { despertarFilaAdiada } from "./fila"
 import { faseDaOferta, faseEhAtiva, type FaseOferta } from "./oferta-fase"
 import { rotinaDoSop, rotinaVencida, sopParaRegra } from "@/lib/sops/gatilho"
+import { todayInSaoPaulo } from "./snapshot"
 
 /**
  * Painel gerencial de Afiliados (afiliados-visao-gerencial, F1).
@@ -202,7 +203,30 @@ export function gastoAposPausa(
     .reduce((acc, s) => acc + n(s.gasto), 0)
 }
 
-/** Campanha no ar sem snapshot dos últimos `dias` dias (ingestão parada ou atrasada). */
+export type OrigemAtividade = "snapshot" | "indice"
+
+/**
+ * Atividade mais recente da campanha para a Saúde dos dados: o maior entre o
+ * último `CampanhaSnapshot.dataSnapshot` (já é dia) e o dia civil em
+ * America/Sao_Paulo da última `IndiceCampanhaLinha.capturadaEm`. Empate fica
+ * com o snapshot. Linha de índice conta só aqui, nunca nas regras.
+ */
+export function atividadeMaisRecente(
+  ultimoSnapshot: Date | null,
+  ultimaLinhaIndice: Date | null,
+): { data: Date; origem: OrigemAtividade } | null {
+  const snap = ultimoSnapshot ? inicioDoDiaUtc(new Date(ultimoSnapshot)) : null
+  const indice = ultimaLinhaIndice ? todayInSaoPaulo(new Date(ultimaLinhaIndice)) : null
+  if (snap && (!indice || snap.getTime() >= indice.getTime())) return { data: snap, origem: "snapshot" }
+  if (indice) return { data: indice, origem: "indice" }
+  return null
+}
+
+/**
+ * Campanha no ar sem atividade (snapshot ou linha de índice — ver
+ * `atividadeMaisRecente`) dos últimos `dias` dias: ingestão parada/atrasada e
+ * ninguém registrou nada.
+ */
 export function snapshotAtrasado(
   campanha: { status: string; dataInicio: Date | null; createdAt: Date },
   ultimoSnapshot: Date | null,
@@ -267,7 +291,12 @@ export type PainelAfiliados = {
   saude: {
     naoReconciliados: number
     divergencias: Array<{ campanhaId: string; nome: string; status: string; gasto: number }>
-    snapshotsAtrasados: Array<{ campanhaId: string; nome: string; ultimoSnapshot: string | null }>
+    snapshotsAtrasados: Array<{
+      campanhaId: string
+      nome: string
+      ultimaAtividade: string | null
+      origemAtividade: OrigemAtividade | null
+    }>
     vendasPendentesAntigas: number
     vendasSemCampanha: number
   }
@@ -300,7 +329,7 @@ export async function carregarPainel(
   })
 
   await despertarFilaAdiada(client, agora)
-  const [campanhas, vendasPeriodo, vendas90d, ultimosSnapshots, ofertas, produtosOrfaos, itensFila, naoReconciliados, vendasPendentesAntigas] =
+  const [campanhas, vendasPeriodo, vendas90d, ultimosSnapshots, ultimasLinhasIndice, ofertas, produtosOrfaos, itensFila, naoReconciliados, vendasPendentesAntigas] =
     await Promise.all([
       client.campanha.findMany({
         select: {
@@ -327,6 +356,10 @@ export async function carregarPainel(
         select: { plataformaAfil: true, status: true },
       }),
       client.campanhaSnapshot.groupBy({ by: ["campanhaId"], _max: { dataSnapshot: true } }),
+      client.indiceCampanha.findMany({
+        where: { campanha: { status: { in: ["TESTANDO", "ESCALANDO"] } }, linhas: { some: {} } },
+        select: { campanhaId: true, linhas: { orderBy: { capturadaEm: "desc" }, take: 1, select: { capturadaEm: true } } },
+      }),
       client.ofertaDecisao.findMany({
         select: {
           id: true,
@@ -477,12 +510,27 @@ export async function carregarPainel(
     .filter(({ gasto }) => gasto > 0)
     .map(({ c, gasto }) => ({ campanhaId: c.id, nome: c.nomeCampanhaGoogleAds, status: c.status, gasto }))
 
+  const ultimaLinhaIndicePorCampanha = new Map<string, Date>()
+  for (const i of ultimasLinhasIndice) {
+    const d = i.linhas[0]?.capturadaEm
+    const atual = ultimaLinhaIndicePorCampanha.get(i.campanhaId)
+    if (d && (!atual || d > atual)) ultimaLinhaIndicePorCampanha.set(i.campanhaId, d)
+  }
+
   const snapshotsAtrasados = campanhas
-    .filter((c) => snapshotAtrasado(c, ultimoSnapshotPorCampanha.get(c.id) ?? null, agora))
     .map((c) => ({
+      c,
+      atividade: atividadeMaisRecente(
+        ultimoSnapshotPorCampanha.get(c.id) ?? null,
+        ultimaLinhaIndicePorCampanha.get(c.id) ?? null,
+      ),
+    }))
+    .filter(({ c, atividade }) => snapshotAtrasado(c, atividade?.data ?? null, agora))
+    .map(({ c, atividade }) => ({
       campanhaId: c.id,
       nome: c.nomeCampanhaGoogleAds,
-      ultimoSnapshot: ultimoSnapshotPorCampanha.get(c.id)?.toISOString() ?? null,
+      ultimaAtividade: atividade?.data.toISOString() ?? null,
+      origemAtividade: atividade?.origem ?? null,
     }))
 
   const rotinas = sopsComGatilho.flatMap((s) => {

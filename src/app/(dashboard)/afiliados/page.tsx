@@ -15,6 +15,7 @@ import { ROTINA_LABELS } from "@/lib/sops/gatilho"
 import { PageHeader, Surface, Badge, EmptyState } from "@/components/ui/primitives"
 import { AfiliadosMainNav } from "@/components/afiliados/afiliados-main-nav"
 import { usd, pct, corRoi, dataPainel } from "@/components/afiliados/painel-format"
+import { SemAlteracaoBotao } from "@/components/afiliados/sem-alteracao-botao"
 import FilaClient from "./fila/FilaClient"
 
 export const dynamic = "force-dynamic"
@@ -358,11 +359,17 @@ export default async function AfiliadosPainelPage({ searchParams }: { searchPara
               saude.snapshotsAtrasados.length > 0 ? (
                 <ul>
                   {saude.snapshotsAtrasados.map((s) => (
-                    <li key={s.campanhaId}>
-                      <Link href={`/afiliados/campanhas/${s.campanhaId}`} className="ce-link-accent">
-                        {s.nome}
-                      </Link>{" "}
-                      · último: {s.ultimoSnapshot ? dataPainel(s.ultimoSnapshot) : "nunca"}
+                    <li key={s.campanhaId} className="ce-painel-saude-linha">
+                      <span>
+                        <Link href={`/afiliados/campanhas/${s.campanhaId}`} className="ce-link-accent">
+                          {s.nome}
+                        </Link>{" "}
+                        · último:{" "}
+                        {s.ultimaAtividade
+                          ? `${dataPainel(s.ultimaAtividade)}${s.origemAtividade === "indice" ? " (índice)" : ""}`
+                          : "nunca"}
+                      </span>
+                      <SemAlteracaoBotao campanhaId={s.campanhaId} nome={s.nome} />
                     </li>
                   ))}
                 </ul>

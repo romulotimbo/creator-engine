@@ -404,6 +404,12 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   `rotina:`), `SopPasso.campoVinculado` (grava na oferta pela rota existente), descrição com
   `{{limiar:chave}}`. Execução na aba SOPs da ficha da oferta; recomendação, nunca bloqueio.
 - **Limiares editáveis** em Configuração (`/api/afiliados/limiares`).
+- **Saúde dos dados — "sem métrica há 2+ dias"** (change `afiliados-saude-sem-alteracao`): conta a
+  atividade mais recente = maior entre o último `CampanhaSnapshot` e o dia (São Paulo) da última
+  `IndiceCampanhaLinha.capturadaEm` (`painel.ts:atividadeMaisRecente`); índice conta só aqui, nunca
+  nas regras. Botão **"Sem alteração"** por campanha (`POST /api/afiliados/campanhas/[id]/snapshots/sem-alteracao`,
+  `snapshot.ts:registrarSemAlteracao`) grava o snapshot de hoje com o mesmo acumulado e
+  gasto/impressões/cliques/conversões = 0; 409 se já há leitura do dia (nunca sobrescreve).
 - **SQL prod (rodar no VPS antes do merge na `main`, nesta ordem):**
   `prisma/sql/20-afiliados-visao-gerencial.sql` (schema), `prisma/sql/21-sops-afiliados.sql`
   (reorganiza os 5 SOPs e cria 6–9 + rotinas em RASCUNHO; não toca SOP que já tem gatilho)

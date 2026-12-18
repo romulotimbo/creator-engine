@@ -1,6 +1,13 @@
 import { describe, it, expect } from "vitest"
 import { campanhaGastoSnapshotSchema } from "@/lib/afiliados"
-import { upsertCampanhaGastoSnapshot, CampanhaNotFoundError, GastoAcumuladoInvalidoError, startOfDayUtc } from "./snapshot"
+import {
+  upsertCampanhaGastoSnapshot,
+  registrarSemAlteracao,
+  CampanhaNotFoundError,
+  GastoAcumuladoInvalidoError,
+  SnapshotDoDiaExistenteError,
+  startOfDayUtc,
+} from "./snapshot"
 import type { PrismaClient } from "@prisma/client"
 
 function day(iso: string): Date {
@@ -18,6 +25,8 @@ function makeFakeDb(opts: { campanhaId?: string; produtoId?: string; budget?: nu
     gastoAcumulado?: number | null
     receitaConfirmada: number | null
     conversoes: number | null
+    impressoes?: number | null
+    cliques?: number | null
   }> = []
   let produtoUpdate: Record<string, unknown> | null = null
   let campanhaUpdate: Record<string, unknown> | null = null
@@ -145,6 +154,26 @@ function makeFakeDb(opts: { campanhaId?: string; produtoId?: string; budget?: nu
         snaps.push(row)
         return row
       },
+      create: async ({
+        data,
+      }: {
+        data: {
+          campanhaId: string
+          dataSnapshot: Date
+          gasto: number
+          gastoAcumulado: number
+          impressoes: number
+          cliques: number
+          conversoes: number
+        }
+      }) => {
+        if (snaps.some((s) => keyOf(s.campanhaId, s.dataSnapshot) === keyOf(data.campanhaId, data.dataSnapshot))) {
+          throw Object.assign(new Error("unique"), { code: "P2002" })
+        }
+        const row = { id: `s${nextId++}`, receitaConfirmada: null, ...data }
+        snaps.push(row)
+        return { id: row.id }
+      },
     },
     $transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn(client),
     produtoAfiliado: {
@@ -266,5 +295,43 @@ describe("upsertCampanhaGastoSnapshot", () => {
       receitaConfirmadaAcumulada: 800,
     })
     expect(result.rollups.roiReal).toBeCloseTo((800 - 400) / 400)
+  })
+})
+
+describe("registrarSemAlteracao", () => {
+  // 18/12 15:00 UTC = 18/12 12:00 em São Paulo
+  const agora = new Date("2026-12-18T15:00:00Z")
+
+  it("repete o acumulado com zero de entrega no dia", async () => {
+    const fake = makeFakeDb()
+    await upsertCampanhaGastoSnapshot(fake.client, "c1", { gasto: 120, dataSnapshot: day("2026-12-15") })
+    const r = await registrarSemAlteracao(fake.client, "c1", agora)
+    expect(r.dataSnapshot).toEqual(day("2026-12-18"))
+    expect(r.gastoAcumulado).toBe(120)
+    const linha = fake.snaps.find((s) => s.dataSnapshot.getTime() === day("2026-12-18").getTime())
+    expect(linha).toMatchObject({ gasto: 0, gastoAcumulado: 120, impressoes: 0, cliques: 0, conversoes: 0 })
+    expect(fake.getCampanhaUpdate()).toEqual({ dataUltimaAtualizacao: day("2026-12-18") })
+    expect(fake.getProdutoUpdate()).toMatchObject({ gastoTotalAcumulado: 120 })
+  })
+
+  it("campanha sem snapshot gera acumulado zero", async () => {
+    const fake = makeFakeDb()
+    const r = await registrarSemAlteracao(fake.client, "c1", agora)
+    expect(r.gastoAcumulado).toBe(0)
+    expect(fake.snaps).toHaveLength(1)
+    expect(fake.snaps[0]).toMatchObject({ gasto: 0, gastoAcumulado: 0 })
+  })
+
+  it("não sobrescreve leitura existente no dia", async () => {
+    const fake = makeFakeDb()
+    await upsertCampanhaGastoSnapshot(fake.client, "c1", { gasto: 130, dataSnapshot: day("2026-12-18") })
+    await expect(registrarSemAlteracao(fake.client, "c1", agora)).rejects.toBeInstanceOf(SnapshotDoDiaExistenteError)
+    expect(fake.snaps).toHaveLength(1)
+    expect(fake.snaps[0]).toMatchObject({ gasto: 130, gastoAcumulado: 130 })
+  })
+
+  it("campanha inexistente", async () => {
+    const fake = makeFakeDb()
+    await expect(registrarSemAlteracao(fake.client, "missing", agora)).rejects.toBeInstanceOf(CampanhaNotFoundError)
   })
 })
