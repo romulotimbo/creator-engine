@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import {
   alinharComparativo,
+  resumoPalavrasChave,
   correspondenciaKey,
   ehChaveDispositivo,
   indiceCreateSchema,
@@ -145,5 +146,22 @@ describe("alinharComparativo", () => {
     const keto = rows.find((r) => r.chave === "keto" && r.correspondencia === "EXATA")
     expect(keto?.celulas.A).toEqual({ ajusteLancePct: 10 })
     expect(keto?.celulas.B).toBeUndefined()
+  })
+})
+
+describe("resumoPalavrasChave", () => {
+  const kw = (status: string | null, negativado = false) => ({ negativado, vigente: status ? { status } : null })
+
+  it("conta por status vigente e negativadas, omitindo zeros", () => {
+    const lista = [...Array(18)].map(() => kw("ATIVO")).concat([kw("PAUSADO"), kw("PAUSADO"), kw("PAUSADO", true), kw("ATIVO", true), kw(null)])
+    expect(resumoPalavrasChave(lista)).toEqual({
+      total: 23,
+      texto: "Palavras-chave (23) · 19 ativas · 3 pausadas · 2 negativadas",
+    })
+  })
+
+  it("singular e lista vazia", () => {
+    expect(resumoPalavrasChave([kw("ATIVO", true)]).texto).toBe("Palavras-chave (1) · 1 ativa · 1 negativada")
+    expect(resumoPalavrasChave([]).texto).toBe("Palavras-chave (0)")
   })
 })

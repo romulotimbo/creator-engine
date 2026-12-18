@@ -4,6 +4,7 @@ import { db } from "@/lib/db"
 import { campanhaUpdateSchema, decimalNum } from "@/lib/afiliados"
 import { recomputeProdutoRollups } from "@/lib/afiliados/rollups"
 import { avaliarRitmoEntrega } from "@/lib/afiliados/regras/mensuracao-escala"
+import { gastoDiarioRecente } from "@/lib/afiliados/gasto-acumulado"
 import { despertarFilaAdiada } from "@/lib/afiliados/fila"
 import {
   aplicarSincronizacaoProduto,
@@ -50,9 +51,17 @@ export async function GET(_: Request, { params }: Params) {
   })
 
   // Alerta de ritmo de entrega (ticket 10) — informativo, só relevante em ESCALANDO.
-  const gastoDia = campanha.snapshots[0]?.gasto != null ? decimalNum(campanha.snapshots[0].gasto) : null
+  // Gasto de um dia: ingestão = o dia; leitura manual = delta ÷ dias desde a anterior.
+  const gastoDia = gastoDiarioRecente(
+    campanha.snapshots.map((s) => ({
+      dataSnapshot: s.dataSnapshot,
+      gasto: s.gasto != null ? decimalNum(s.gasto) : null,
+      gastoAcumulado: s.gastoAcumulado != null ? decimalNum(s.gastoAcumulado) : null,
+    })),
+  )
   const budgetDiario = campanha.budgetDiarioDefinido != null ? decimalNum(campanha.budgetDiarioDefinido) : null
-  const ritmoEntrega = campanha.status === "ESCALANDO" ? avaliarRitmoEntrega(gastoDia, budgetDiario) : null
+  const ritmoEntrega =
+    campanha.status === "ESCALANDO" && gastoDia != null ? avaliarRitmoEntrega(gastoDia, budgetDiario) : null
 
   return NextResponse.json({ ...serialize(campanha), itensFila, ritmoEntrega })
 }

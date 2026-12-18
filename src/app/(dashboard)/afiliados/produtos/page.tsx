@@ -20,7 +20,7 @@ export default async function CatalogoProdutosPage() {
           motivoEncerramento: true,
           budgetTesteAlocado: true,
           contaTrafego: { select: { id: true, nome: true, slug: true } },
-          snapshots: { orderBy: { dataSnapshot: "desc" }, take: 1, select: { gasto: true } },
+          gastoTotalAcumulado: true, // gasto total da campanha (soma dos períodos)
         },
       },
     },
@@ -88,7 +88,7 @@ export default async function CatalogoProdutosPage() {
         status: c.status,
         motivoEncerramento: c.motivoEncerramento,
         alertaOrcamentoEstourado: alertaOrcamentoEstourado({
-          gasto: c.snapshots[0]?.gasto ?? null,
+          gasto: c.gastoTotalAcumulado ?? null,
           budget: c.budgetTesteAlocado,
           produtoStatus: p.status,
           temCampanhaTestando: c.status === "TESTANDO",

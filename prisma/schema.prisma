@@ -1260,7 +1260,8 @@ model CampanhaSnapshot {
   campanhaId        String
   campanha          Campanha @relation(fields: [campanhaId], references: [id], onDelete: Cascade)
   dataSnapshot      DateTime @db.Date
-  gasto             Decimal? @db.Decimal(14, 2)
+  gasto             Decimal? @db.Decimal(14, 2) // gasto do período terminado em dataSnapshot (diário na ingestão; desde a leitura anterior no manual/CSV)
+  gastoAcumulado    Decimal? @db.Decimal(14, 2) // acumulado informado (ficha/CSV); null nas linhas da ingestão automática
   impressoes        Int?
   cliques           Int?
   ctr               Decimal? @db.Decimal(8, 4)

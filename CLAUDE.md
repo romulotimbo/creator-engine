@@ -347,10 +347,16 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   `resolvidoEm` nulo). Vincular (`POST /api/afiliados/nao-reconciliados/[id]/reconciliar`)
   processa a linha bruta como se tivesse casado (`CAMPANHA_DIARIO`/`SEGMENTO`) e marca
   `resolvidoEm` + `resolvidoCampanhaId` — não apaga o registro. `GET` lista a bandeja.
-- **`CampanhaSnapshot.gasto` é grão diário** (delta do dia, fiel ao GAQL) na via de ingestão
-  automática — `Campanha.gastoTotalAcumulado` soma todos os snapshots. Isso é diferente da
-  entrada manual antiga (`/campanhas/[id]/snapshots`, cumulativa-até-a-data, ainda usada pelo
-  rollup de `ProdutoAfiliado`) — uma campanha não deve misturar as duas vias.
+- **`CampanhaSnapshot.gasto` é sempre o gasto do período** que termina em `dataSnapshot`:
+  diário na ingestão automática; desde a leitura anterior na entrada manual da ficha
+  (`/campanhas/[id]/snapshots`) e no import CSV, que informam o **acumulado** — guardado em
+  `CampanhaSnapshot.gastoAcumulado` (null nas linhas da ingestão). O delta é derivado na
+  escrita (`src/lib/afiliados/gasto-acumulado.ts`); acumulado que diminui → 422. Logo
+  `Campanha.gastoTotalAcumulado` (soma dos períodos) = último acumulado informado, e o
+  rollup do produto soma o gasto total das campanhas. SQL prod:
+  `prisma/sql/24a-diagnostico-gasto-acumulado.sql` (conferir) e depois
+  `prisma/sql/24-gasto-acumulado-manual.sql` (coluna + backfill + recálculo dos rollups),
+  antes do merge na `main`.
 - **Limiares de decisão:** `LimiarGlobal` (chave+JSON global) com override em
   `ProdutoAfiliado.limiaresOverride` — chaves documentadas em `src/lib/afiliados/limiares.ts`.
 - **Fila de decisão:** `ItemFila` (`src/lib/afiliados/fila.ts`). Tela `/afiliados/fila` é a

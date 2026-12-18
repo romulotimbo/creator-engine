@@ -24,7 +24,7 @@ export async function GET() {
           status: true,
           contaTrafego: { select: { id: true, nome: true, slug: true } },
           budgetTesteAlocado: true,
-          snapshots: { orderBy: { dataSnapshot: "desc" }, take: 1, select: { gasto: true } },
+          gastoTotalAcumulado: true, // gasto total da campanha (soma dos períodos)
         },
       },
     },
@@ -46,7 +46,7 @@ export async function GET() {
       const campanhas = p.campanhas.map((c) => ({
         ...c,
         alertaOrcamentoEstourado: alertaOrcamentoEstourado({
-          gasto: c.snapshots[0]?.gasto ?? null,
+          gasto: c.gastoTotalAcumulado ?? null,
           budget: c.budgetTesteAlocado,
           produtoStatus: p.status,
           temCampanhaTestando: c.status === "TESTANDO",

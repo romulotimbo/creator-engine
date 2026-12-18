@@ -5,7 +5,9 @@ import { apiUrl } from "@/lib/api-url"
 import {
   CHAVE_DISPOSITIVO_LABELS,
   CORRESPONDENCIA_LABELS,
+  LIMITE_PALAVRAS_CHAVE_ABERTAS,
   STATUS_INDICE_LABELS,
+  resumoPalavrasChave,
   type ChaveDispositivo,
 } from "@/lib/afiliados/indices"
 import { Button, Input, Select, Field, Surface } from "@/components/ui/primitives"
@@ -87,6 +89,30 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
   const [kw, setKw] = useState({ chave: "", correspondencia: "EXATA", lance: "0" })
   const [local, setLocal] = useState({ chave: "", lance: "0" })
   const [publico, setPublico] = useState({ chave: "", lance: "0" })
+
+  // Sanfona das palavras-chave: null = o operador ainda não escolheu nesta
+  // campanha (vale o padrão pela quantidade); a escolha fica no localStorage.
+  const chaveSanfona = `ce:indices:kw:${campanhaId}`
+  // Leitura preguiçosa é segura na hidratação: a lista de palavras-chave só
+  // existe depois do fetch no cliente, então o servidor nunca renderiza a sanfona.
+  const [kwAbertoEscolha, setKwAbertoEscolha] = useState<boolean | null>(() => {
+    if (typeof window === "undefined") return null
+    try {
+      const salvo = window.localStorage.getItem(chaveSanfona)
+      return salvo === "1" ? true : salvo === "0" ? false : null
+    } catch {
+      return null
+    }
+  })
+
+  function escolherKwAberto(aberto: boolean) {
+    setKwAbertoEscolha(aberto)
+    try {
+      window.localStorage.setItem(chaveSanfona, aberto ? "1" : "0")
+    } catch {
+      // localStorage indisponível: a escolha vale só nesta visita
+    }
+  }
 
   const load = useCallback(async () => {
     const res = await fetch(apiUrl(`/api/afiliados/campanhas/${campanhaId}/indices`))
@@ -182,6 +208,9 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
   }
 
   const keywords = indices.filter((i) => i.tipo === "PALAVRA_CHAVE")
+  const resumoKw = resumoPalavrasChave(keywords)
+  const editandoKw = editId != null && keywords.some((k) => k.id === editId)
+  const kwAberto = editandoKw || (kwAbertoEscolha ?? keywords.length <= LIMITE_PALAVRAS_CHAVE_ABERTAS)
   const devices = TRIO_ORDER(indices.filter((i) => i.tipo === "DISPOSITIVO"))
   const locais = indices.filter((i) => i.tipo === "LOCAL")
   const publicos = indices.filter((i) => i.tipo === "PUBLICO")
@@ -195,10 +224,22 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
       </p>
       {error && <p role="alert" style={{ fontSize: "var(--text-sm)", color: "var(--danger)", marginBottom: "var(--space-sm)" }}>{error}</p>}
 
-      <Bloco titulo="Palavras-chave">
+      <Bloco titulo="Palavras-chave" semTitulo={keywords.length > 0}>
         {keywords.length === 0 ? (
           <p className="ce-campanha-vazio">Nenhuma palavra-chave.</p>
         ) : (
+          <details className="ce-sanfona" open={kwAberto}>
+            <summary
+              className="ce-sanfona-cabecalho"
+              onClick={(e) => {
+                // Estado controlado pelo React: a escolha do operador é gravada aqui,
+                // e aberturas automáticas (adicionar, editar) não a sobrescrevem.
+                e.preventDefault()
+                escolherKwAberto(!kwAberto)
+              }}
+            >
+              <h3 className="ce-sanfona-titulo">{resumoKw.texto}</h3>
+            </summary>
           <Tabela
             indices={keywords}
             extraHeader={<><th scope="col">Match</th><th scope="col">Validado</th><th scope="col">Negativado</th></>}
@@ -226,6 +267,7 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
             busy={busy}
             showRoi={false}
           />
+          </details>
         )}
         <form
           onSubmit={(e) => {
@@ -237,7 +279,12 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
               status: "ATIVO",
               ajusteLancePct: Number(kw.lance),
               cliques: 0,
-            }).then((ok) => { if (ok) setKw({ chave: "", correspondencia: "EXATA", lance: "0" }) })
+            }).then((ok) => {
+              if (!ok) return
+              setKw({ chave: "", correspondencia: "EXATA", lance: "0" })
+              // abre a lista para mostrar a palavra-chave nova
+              if (!kwAberto) escolherKwAberto(true)
+            })
           }}
           className="ce-form-linha"
         >
@@ -346,10 +393,11 @@ function TRIO_ORDER(list: IndiceVigente[]) {
   return [...list].sort((a, b) => ordem.indexOf(a.chave) - ordem.indexOf(b.chave))
 }
 
-function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
+/** `semTitulo`: o filho desenha o próprio título (ex.: cabeçalho de sanfona). */
+function Bloco({ titulo, semTitulo, children }: { titulo: string; semTitulo?: boolean; children: ReactNode }) {
   return (
-    <section className="ce-indice-bloco">
-      <h3>{titulo}</h3>
+    <section className="ce-indice-bloco" aria-label={semTitulo ? titulo : undefined}>
+      {!semTitulo && <h3>{titulo}</h3>}
       {children}
     </section>
   )

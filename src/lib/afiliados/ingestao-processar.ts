@@ -103,6 +103,8 @@ export async function upsertCampanhaDiarioLinha(
     receitaConfirmada: linha.receitaConfirmada ?? null,
     roiReal: linha.roiReal ?? null,
     checkoutsCount: linha.checkoutsCount ?? null,
+    // linha da ingestão = gasto do dia, sem acumulado informado
+    gastoAcumulado: null,
   }
   await client.campanhaSnapshot.upsert({
     where: { campanhaId_dataSnapshot: { campanhaId, dataSnapshot } },

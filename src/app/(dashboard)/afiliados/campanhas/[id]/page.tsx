@@ -3,8 +3,27 @@ import { db } from "@/lib/db"
 import { decimalNum } from "@/lib/afiliados"
 import { despertarFilaAdiada } from "@/lib/afiliados/fila"
 import { avaliarRitmoEntrega } from "@/lib/afiliados/regras/mensuracao-escala"
+import { gastoDiarioRecente } from "@/lib/afiliados/gasto-acumulado"
 import { DISPOSITIVOS_ACIONAVEIS } from "@/lib/afiliados/regras/segmento"
+import { snapshotParaFicha } from "@/lib/afiliados/snapshot-lista"
 import { CampanhaFichaClient, type CampanhaFichaData } from "./CampanhaFichaClient"
+
+function ritmoDe(
+  status: string,
+  snapshots: Array<{ dataSnapshot: Date; gasto: { toString(): string } | null; gastoAcumulado: { toString(): string } | null }>,
+  budgetDiarioDefinido: { toString(): string } | null,
+) {
+  if (status !== "ESCALANDO") return null
+  const gastoDia = gastoDiarioRecente(
+    snapshots.map((s) => ({
+      dataSnapshot: s.dataSnapshot,
+      gasto: s.gasto != null ? decimalNum(s.gasto) : null,
+      gastoAcumulado: s.gastoAcumulado != null ? decimalNum(s.gastoAcumulado) : null,
+    })),
+  )
+  if (gastoDia == null) return null
+  return avaliarRitmoEntrega(gastoDia, budgetDiarioDefinido != null ? decimalNum(budgetDiarioDefinido) : null)
+}
 
 export default async function CampanhaFichaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -74,15 +93,7 @@ export default async function CampanhaFichaPage({ params }: { params: Promise<{ 
       campanha.receitaConfirmadaAcumulada != null ? decimalNum(campanha.receitaConfirmadaAcumulada) : null,
     roiReal: campanha.roiReal != null ? decimalNum(campanha.roiReal) : null,
     cpaReal: campanha.cpaReal != null ? decimalNum(campanha.cpaReal) : null,
-    snapshots: campanha.snapshots.map((s) => ({
-      id: s.id,
-      dataSnapshot: s.dataSnapshot.toISOString().slice(0, 10),
-      gasto: s.gasto != null ? decimalNum(s.gasto) : null,
-      receitaConfirmada: s.receitaConfirmada != null ? decimalNum(s.receitaConfirmada) : null,
-      roiReal: s.roiReal != null ? decimalNum(s.roiReal) : null,
-      cpaReal: s.cpaReal != null ? decimalNum(s.cpaReal) : null,
-      checkoutsCount: s.checkoutsCount,
-    })),
+    snapshots: campanha.snapshots.map(snapshotParaFicha),
     statusLogs: campanha.statusLogs.map((l) => ({
       id: l.id,
       statusAnterior: l.statusAnterior,
@@ -98,13 +109,7 @@ export default async function CampanhaFichaPage({ params }: { params: Promise<{ 
       status: i.status,
       createdAt: i.createdAt.toISOString(),
     })),
-    ritmoEntrega:
-      campanha.status === "ESCALANDO"
-        ? avaliarRitmoEntrega(
-            campanha.snapshots[0]?.gasto != null ? decimalNum(campanha.snapshots[0].gasto) : null,
-            campanha.budgetDiarioDefinido != null ? decimalNum(campanha.budgetDiarioDefinido) : null,
-          )
-        : null,
+    ritmoEntrega: ritmoDe(campanha.status, campanha.snapshots, campanha.budgetDiarioDefinido),
     segmentosMes: [...segmentosAgregados.values()].map((s) => ({
       dimensao: s.dimensao,
       valor: s.valor,

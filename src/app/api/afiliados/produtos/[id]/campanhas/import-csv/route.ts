@@ -2,7 +2,9 @@ import { NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { normalizeCampaignName, parseCampanhaPerformanceCsv } from "@/lib/afiliados/campanha-csv"
-import { recomputeProdutoRollups } from "@/lib/afiliados/rollups"
+import { recomputeCampanhaRollups, recomputeProdutoRollups } from "@/lib/afiliados/rollups"
+import { decimalNum } from "@/lib/afiliados"
+import { GastoAcumuladoInvalidoError, planejarGastoAcumulado, type PlanoGastoAcumulado } from "@/lib/afiliados/gasto-acumulado"
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -45,6 +47,7 @@ export async function POST(req: Request, { params }: Params) {
     let snapshotsCriados = 0
     let snapshotsSubstituidos = 0
     const invalidas: { nome: string; motivo: string }[] = []
+    const tocadas = new Set<string>()
 
     for (const row of rows) {
       if (row.invalidReason || !row.nomeCampanhaGoogleAds) {
@@ -78,12 +81,40 @@ export async function POST(req: Request, { params }: Params) {
         where: { campanhaId_dataSnapshot: { campanhaId, dataSnapshot } },
       })
 
+      // Gasto do CSV é acumulado até dataSnapshot: grava em gastoAcumulado e
+      // deriva o gasto do período (delta), como na ficha da campanha.
+      let plano: PlanoGastoAcumulado | null = null
+      if (row.gasto != null) {
+        const historico = await db.campanhaSnapshot.findMany({
+          where: { campanhaId },
+          select: { dataSnapshot: true, gasto: true, gastoAcumulado: true },
+        })
+        try {
+          plano = planejarGastoAcumulado(
+            historico.map((h) => ({
+              dataSnapshot: h.dataSnapshot,
+              gasto: h.gasto != null ? decimalNum(h.gasto) : null,
+              gastoAcumulado: h.gastoAcumulado != null ? decimalNum(h.gastoAcumulado) : null,
+            })),
+            dataSnapshot,
+            row.gasto,
+          )
+        } catch (err) {
+          if (err instanceof GastoAcumuladoInvalidoError) {
+            invalidas.push({ nome: row.nomeCampanhaGoogleAds, motivo: err.message })
+            continue
+          }
+          throw err
+        }
+      }
+      const gastoCampos = { gasto: plano ? plano.gasto : null, gastoAcumulado: row.gasto ?? null }
+
       await db.campanhaSnapshot.upsert({
         where: { campanhaId_dataSnapshot: { campanhaId, dataSnapshot } },
         create: {
           campanhaId,
           dataSnapshot,
-          gasto: row.gasto,
+          ...gastoCampos,
           impressoes: row.impressoes,
           cliques: row.cliques,
           ctr: row.ctr,
@@ -95,7 +126,7 @@ export async function POST(req: Request, { params }: Params) {
           roiReal: row.roiReal,
         },
         update: {
-          gasto: row.gasto,
+          ...gastoCampos,
           impressoes: row.impressoes,
           cliques: row.cliques,
           ctr: row.ctr,
@@ -108,6 +139,14 @@ export async function POST(req: Request, { params }: Params) {
         },
       })
 
+      if (plano?.proxima) {
+        await db.campanhaSnapshot.update({
+          where: { campanhaId_dataSnapshot: { campanhaId, dataSnapshot: plano.proxima.dataSnapshot } },
+          data: { gasto: plano.proxima.gasto },
+        })
+      }
+      tocadas.add(campanhaId)
+
       if (existingSnap) snapshotsSubstituidos += 1
       else snapshotsCriados += 1
 
@@ -117,6 +156,7 @@ export async function POST(req: Request, { params }: Params) {
       })
     }
 
+    for (const campanhaId of tocadas) await recomputeCampanhaRollups(db, campanhaId)
     await recomputeProdutoRollups(db, produtoId)
 
     return NextResponse.json({

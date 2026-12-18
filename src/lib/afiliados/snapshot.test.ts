@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { campanhaGastoSnapshotSchema } from "@/lib/afiliados"
-import { upsertCampanhaGastoSnapshot, CampanhaNotFoundError, startOfDayUtc } from "./snapshot"
+import { upsertCampanhaGastoSnapshot, CampanhaNotFoundError, GastoAcumuladoInvalidoError, startOfDayUtc } from "./snapshot"
 import type { PrismaClient } from "@prisma/client"
 
 function day(iso: string): Date {
@@ -15,6 +15,7 @@ function makeFakeDb(opts: { campanhaId?: string; produtoId?: string; budget?: nu
     campanhaId: string
     dataSnapshot: Date
     gasto: number
+    gastoAcumulado?: number | null
     receitaConfirmada: number | null
     conversoes: number | null
   }> = []
@@ -24,7 +25,8 @@ function makeFakeDb(opts: { campanhaId?: string; produtoId?: string; budget?: nu
 
   const keyOf = (cid: string, d: Date) => `${cid}|${d.toISOString().slice(0, 10)}`
 
-  const client = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const client: any = {
     campanha: {
       findUnique: async ({ where: { id } }: { where: { id: string } }) =>
         id === campanhaId
@@ -76,14 +78,34 @@ function makeFakeDb(opts: { campanhaId?: string; produtoId?: string; budget?: nu
         const k = keyOf(campanhaId_dataSnapshot.campanhaId, campanhaId_dataSnapshot.dataSnapshot)
         return snaps.find((s) => keyOf(s.campanhaId, s.dataSnapshot) === k) ?? null
       },
+      findMany: async ({ where: { campanhaId: cid } }: { where: { campanhaId: string } }) =>
+        snaps
+          .filter((s) => s.campanhaId === cid)
+          .sort((a, b) => a.dataSnapshot.getTime() - b.dataSnapshot.getTime())
+          .map((s) => ({ dataSnapshot: s.dataSnapshot, gasto: s.gasto, gastoAcumulado: s.gastoAcumulado ?? null })),
+      update: async ({
+        where: { campanhaId_dataSnapshot },
+        data,
+      }: {
+        where: { campanhaId_dataSnapshot: { campanhaId: string; dataSnapshot: Date } }
+        data: { gasto: number }
+      }) => {
+        const k = keyOf(campanhaId_dataSnapshot.campanhaId, campanhaId_dataSnapshot.dataSnapshot)
+        const row = snaps.find((s) => keyOf(s.campanhaId, s.dataSnapshot) === k)
+        if (!row) throw new Error("snapshot inexistente")
+        row.gasto = data.gasto
+        return row
+      },
       findFirst: async ({
-        where: { campanhaId: cid },
+        where: { campanhaId: cid, dataSnapshot: filtroData },
         orderBy,
       }: {
-        where: { campanhaId: string }
+        where: { campanhaId: string; dataSnapshot?: { lt: Date } }
         orderBy?: { dataSnapshot: "asc" | "desc" }
       }) => {
-        const list = snaps.filter((s) => s.campanhaId === cid)
+        const list = snaps.filter(
+          (s) => s.campanhaId === cid && (!filtroData || s.dataSnapshot.getTime() < filtroData.lt.getTime()),
+        )
         list.sort((a, b) => a.dataSnapshot.getTime() - b.dataSnapshot.getTime())
         if (orderBy?.dataSnapshot === "desc") list.reverse()
         return list[0] ?? null
@@ -98,15 +120,17 @@ function makeFakeDb(opts: { campanhaId?: string; produtoId?: string; budget?: nu
           campanhaId: string
           dataSnapshot: Date
           gasto: number
+          gastoAcumulado?: number | null
           receitaConfirmada?: number | null
           conversoes?: number | null
         }
-        update: { gasto: number }
+        update: { gasto: number; gastoAcumulado?: number | null }
       }) => {
         const k = keyOf(campanhaId_dataSnapshot.campanhaId, campanhaId_dataSnapshot.dataSnapshot)
         const existing = snaps.find((s) => keyOf(s.campanhaId, s.dataSnapshot) === k)
         if (existing) {
           existing.gasto = update.gasto
+          existing.gastoAcumulado = update.gastoAcumulado ?? null
           return existing
         }
         const row = {
@@ -114,6 +138,7 @@ function makeFakeDb(opts: { campanhaId?: string; produtoId?: string; budget?: nu
           campanhaId: create.campanhaId,
           dataSnapshot: create.dataSnapshot,
           gasto: create.gasto,
+          gastoAcumulado: create.gastoAcumulado ?? null,
           receitaConfirmada: create.receitaConfirmada ?? null,
           conversoes: create.conversoes ?? null,
         }
@@ -121,6 +146,7 @@ function makeFakeDb(opts: { campanhaId?: string; produtoId?: string; budget?: nu
         return row
       },
     },
+    $transaction: async <T>(fn: (tx: unknown) => Promise<T>) => fn(client),
     produtoAfiliado: {
       findUnique: async () => ({ budgetTesteAlocado: opts.budget ?? 1000 }),
       update: async ({ data }: { data: Record<string, unknown> }) => {
@@ -183,12 +209,35 @@ describe("upsertCampanhaGastoSnapshot", () => {
     expect(fake.getProdutoUpdate()).toMatchObject({ gastoTotalAcumulado: 400 })
   })
 
-  it("datas distintas preservam histórico e o rollup usa o latest", async () => {
+  it("última data define o gasto total: 100 → 250 grava delta 150, total 250", async () => {
     const fake = makeFakeDb()
     await upsertCampanhaGastoSnapshot(fake.client, "c1", { gasto: 100, dataSnapshot: day("2026-08-01") })
-    await upsertCampanhaGastoSnapshot(fake.client, "c1", { gasto: 400, dataSnapshot: day("2026-08-15") })
+    await upsertCampanhaGastoSnapshot(fake.client, "c1", { gasto: 250, dataSnapshot: day("2026-08-15") })
     expect(fake.snaps).toHaveLength(2)
-    expect(fake.getProdutoUpdate()).toMatchObject({ gastoTotalAcumulado: 400 })
+    const ultimo = fake.snaps.find((s) => s.dataSnapshot.getTime() === day("2026-08-15").getTime())
+    expect(ultimo).toMatchObject({ gasto: 150, gastoAcumulado: 250 })
+    expect(fake.getProdutoUpdate()).toMatchObject({ gastoTotalAcumulado: 250 })
+  })
+
+  it("data intermediária recalcula a leitura seguinte e mantém o total", async () => {
+    const fake = makeFakeDb()
+    await upsertCampanhaGastoSnapshot(fake.client, "c1", { gasto: 100, dataSnapshot: day("2026-08-01") })
+    await upsertCampanhaGastoSnapshot(fake.client, "c1", { gasto: 250, dataSnapshot: day("2026-08-15") })
+    await upsertCampanhaGastoSnapshot(fake.client, "c1", { gasto: 180, dataSnapshot: day("2026-08-10") })
+    const porDia = Object.fromEntries(fake.snaps.map((s) => [s.dataSnapshot.toISOString().slice(0, 10), s.gasto]))
+    expect(porDia).toEqual({ "2026-08-01": 100, "2026-08-10": 80, "2026-08-15": 70 })
+    expect(fake.getProdutoUpdate()).toMatchObject({ gastoTotalAcumulado: 250 })
+    // data no passado não recua dataUltimaAtualizacao
+    expect(fake.getCampanhaUpdate()).toEqual({ dataUltimaAtualizacao: day("2026-08-15") })
+  })
+
+  it("acumulado menor que o anterior é rejeitado e nada muda", async () => {
+    const fake = makeFakeDb()
+    await upsertCampanhaGastoSnapshot(fake.client, "c1", { gasto: 250, dataSnapshot: day("2026-08-15") })
+    await expect(
+      upsertCampanhaGastoSnapshot(fake.client, "c1", { gasto: 200, dataSnapshot: day("2026-08-20") }),
+    ).rejects.toBeInstanceOf(GastoAcumuladoInvalidoError)
+    expect(fake.snaps).toHaveLength(1)
   })
 
   it("gasto manual em data nova herda receita do snapshot CSV anterior", async () => {
@@ -208,7 +257,8 @@ describe("upsertCampanhaGastoSnapshot", () => {
     expect(result.created).toBe(true)
     expect(fake.snaps).toHaveLength(2)
     const latest = fake.snaps.find((s) => s.id !== "csv1")
-    expect(latest?.gasto).toBe(400)
+    expect(latest?.gasto).toBe(150)
+    expect(latest?.gastoAcumulado).toBe(400)
     expect(latest?.receitaConfirmada).toBe(800)
     expect(latest?.conversoes).toBe(4)
     expect(fake.getProdutoUpdate()).toMatchObject({

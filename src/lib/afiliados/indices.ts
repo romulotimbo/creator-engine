@@ -298,3 +298,30 @@ export function serializeIndice(i: {
 export function isUniqueViolation(e: unknown): boolean {
   return typeof e === "object" && e !== null && "code" in e && (e as { code: string }).code === "P2002"
 }
+
+/** Acima disso a lista de palavras-chave da ficha começa recolhida. */
+export const LIMITE_PALAVRAS_CHAVE_ABERTAS = 10
+
+const STATUS_RESUMO: Array<[string, string, string]> = [
+  ["ATIVO", "ativa", "ativas"],
+  ["PAUSADO", "pausada", "pausadas"],
+  ["EXCLUIDO", "excluída", "excluídas"],
+]
+
+/**
+ * Resumo do cabeçalho da sanfona de palavras-chave:
+ * "Palavras-chave (23) · 18 ativas · 3 pausadas · 2 negativadas".
+ * Contagens zeradas ficam de fora.
+ */
+export function resumoPalavrasChave(
+  indices: Array<{ negativado: boolean; vigente: { status: string } | null }>,
+): { total: number; texto: string } {
+  const partes = [`Palavras-chave (${indices.length})`]
+  for (const [status, um, varios] of STATUS_RESUMO) {
+    const n = indices.filter((i) => i.vigente?.status === status).length
+    if (n > 0) partes.push(`${n} ${n === 1 ? um : varios}`)
+  }
+  const negativadas = indices.filter((i) => i.negativado).length
+  if (negativadas > 0) partes.push(`${negativadas} ${negativadas === 1 ? "negativada" : "negativadas"}`)
+  return { total: indices.length, texto: partes.join(" · ") }
+}

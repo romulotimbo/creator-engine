@@ -11,6 +11,7 @@ import {
   TIPO_BRIDGE_LABELS,
   MOTIVO_ENCERRAMENTO_LABELS,
 } from "@/lib/afiliados"
+import type { SnapshotGastoFicha } from "@/lib/afiliados/snapshot-lista"
 import { PRIORIDADE_FILA_LABELS } from "@/lib/afiliados/fila"
 import { ORIGEM_AJUSTE_LABELS, TIPO_AJUSTE_LABELS } from "@/lib/afiliados/ajustes"
 import { formatDate } from "@/lib/utils"
@@ -48,15 +49,7 @@ export type CampanhaFichaData = {
   receitaConfirmadaAcumulada: number | null
   roiReal: number | null
   cpaReal: number | null
-  snapshots: {
-    id: string
-    dataSnapshot: string
-    gasto: number | null
-    receitaConfirmada: number | null
-    roiReal: number | null
-    cpaReal: number | null
-    checkoutsCount: number | null
-  }[]
+  snapshots: SnapshotGastoFicha[]
   statusLogs: {
     id: string
     statusAnterior: string | null
@@ -157,6 +150,7 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
   const [gastoData, setGastoData] = useState(todaySaoPaulo)
   const [savingGasto, setSavingGasto] = useState(false)
   const [snapshots, setSnapshots] = useState(initial.snapshots)
+  const [gastoTotal, setGastoTotal] = useState(initial.gastoTotalAcumulado)
 
   const [ajusteTipo, setAjusteTipo] = useState("BUDGET")
   const [ajusteAnterior, setAjusteAnterior] = useState("")
@@ -326,20 +320,10 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
       })
       const b = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(typeof b.error === "string" ? b.error : "Não foi possível gravar o gasto.")
-      setSnapshots((prev) => {
-        const existing = prev.find((s) => s.dataSnapshot === gastoData)
-        const next = prev.filter((s) => s.dataSnapshot !== gastoData)
-        next.unshift({
-          id: b.snapshotId || gastoData,
-          dataSnapshot: gastoData,
-          gasto: Number(gasto),
-          receitaConfirmada: existing?.receitaConfirmada ?? null,
-          roiReal: existing?.roiReal ?? null,
-          cpaReal: existing?.cpaReal ?? null,
-          checkoutsCount: existing?.checkoutsCount ?? null,
-        })
-        return next.sort((a, c) => c.dataSnapshot.localeCompare(a.dataSnapshot))
-      })
+      // O servidor devolve a lista inteira: gravar uma data no meio do histórico
+      // muda o gasto no período da leitura seguinte.
+      if (Array.isArray(b.snapshots)) setSnapshots(b.snapshots as SnapshotGastoFicha[])
+      if (typeof b.gastoTotalCampanha === "number" || b.gastoTotalCampanha === null) setGastoTotal(b.gastoTotalCampanha)
       setGasto("")
       router.refresh()
     } catch (err: unknown) {
@@ -382,7 +366,7 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
           </div>
           <div>
             <span>Gasto</span>
-            <strong>{money(initial.gastoTotalAcumulado, moedaAtual)}</strong>
+            <strong>{money(gastoTotal, moedaAtual)}</strong>
           </div>
           <div>
             <span>Receita</span>
@@ -535,6 +519,9 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
           <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
             <h2 className="ce-ficha-section">Gasto</h2>
             <p className="ce-campanha-nota">Gasto acumulado até a data, o total da campanha. Não escreve no Google Ads.</p>
+            <p className="ce-campanha-nota">
+              O gasto total é o acumulado da data mais recente. O que foi gasto entre duas leituras conta na data da leitura mais nova.
+            </p>
             <form onSubmit={saveGasto} className="ce-form-linha" style={{ marginBottom: "var(--space-md)" }}>
               <Field label="Gasto acumulado até" htmlFor="campanha-gasto-data">
                 <Input id="campanha-gasto-data" type="date" lang="pt-BR" value={gastoData} onChange={(e) => setGastoData(e.target.value)} required />
@@ -554,13 +541,21 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
                 <thead>
                   <tr>
                     <th scope="col">Data</th>
-                    <th scope="col" data-num="true">Gasto</th>
+                    <th scope="col" data-num="true">Acumulado informado</th>
+                    <th scope="col" data-num="true">Gasto no período</th>
                   </tr>
                 </thead>
                 <tbody>
                   {snapshots.map((s) => (
                     <tr key={s.id}>
                       <td>{dataBr(s.dataSnapshot)}</td>
+                      <td data-num="true">
+                        {s.gastoAcumulado == null ? (
+                          <span title="Linha da ingestão automática: gasto do dia, sem acumulado informado">—</span>
+                        ) : (
+                          money(s.gastoAcumulado, moeda || "USD")
+                        )}
+                      </td>
                       <td data-num="true">{money(s.gasto, moeda || "USD")}</td>
                     </tr>
                   ))}
@@ -575,7 +570,7 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
             <h2 className="ce-ficha-section">Resultados</h2>
             <h3 className="ce-campanha-sub">Por venda confirmada</h3>
             <dl className="ce-campanha-ledger">
-              <div><dt>Gasto</dt><dd>{money(initial.gastoTotalAcumulado, moedaAtual)}</dd></div>
+              <div><dt>Gasto</dt><dd>{money(gastoTotal, moedaAtual)}</dd></div>
               <div><dt>Receita confirmada</dt><dd>{money(initial.receitaConfirmadaAcumulada, moedaAtual)}</dd></div>
               <div><dt>ROI</dt><dd>{roiTexto(initial.roiReal)}</dd></div>
               <div><dt>CPA</dt><dd>{money(initial.cpaReal, moedaAtual)}</dd></div>

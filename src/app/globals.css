@@ -1359,6 +1359,59 @@ th[aria-sort="descending"] .ce-ofertas-sort { color: var(--foreground); }
   font-weight: 700;
 }
 
+/* Sanfona (lista de palavras-chave dos índices): cabeçalho clicável com seta. */
+.ce-sanfona {
+  margin-bottom: var(--space-sm);
+}
+
+.ce-sanfona-cabecalho {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-sm);
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-sm, 4px);
+}
+
+.ce-sanfona-cabecalho::-webkit-details-marker {
+  display: none;
+}
+
+.ce-sanfona-cabecalho::before {
+  content: "";
+  flex: none;
+  width: 0.45em;
+  height: 0.45em;
+  border-right: 2px solid var(--muted-foreground);
+  border-bottom: 2px solid var(--muted-foreground);
+  transform: rotate(-45deg);
+  transition: transform 150ms ease;
+}
+
+.ce-sanfona[open] > .ce-sanfona-cabecalho::before {
+  transform: rotate(45deg);
+}
+
+.ce-sanfona-cabecalho:hover .ce-sanfona-titulo {
+  color: var(--primary);
+}
+
+.ce-sanfona-cabecalho:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ce-indice-bloco .ce-sanfona-titulo {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ce-sanfona-cabecalho::before {
+    transition: none;
+  }
+}
+
 /* Tabelas dentro de um bloco com padding: alinhadas ao título, cabeçalhos
    quebram linha para a coluna de ação não sair da área visível. */
 .ce-indice-scroll .ce-tabela th {

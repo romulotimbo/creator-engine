@@ -36,8 +36,11 @@ function latestSnapshot(snapshots: RollupInputSnapshot[]): RollupInputSnapshot |
 }
 
 /**
- * Calcula rollups a partir do snapshot mais recente de cada campanha.
- * Não soma o histórico (CSV é tratado como acumulado até a data).
+ * Rollups do produto. Gasto = soma de `gasto` de todos os snapshots de cada
+ * campanha (o gasto total da campanha): `gasto` é sempre o gasto do período —
+ * diário na ingestão, delta desde a leitura anterior no manual/CSV (o acumulado
+ * informado fica em `gastoAcumulado`). Receita e conversões continuam vindo do
+ * snapshot mais recente (acumulados reportados pelo Ads, só referência).
  */
 export function computeProdutoRollups(
   campanhas: CampanhaComSnapshots[],
@@ -66,7 +69,10 @@ export function computeProdutoRollups(
     }
   }
 
-  const gasto = latests.reduce((acc, s) => acc + num(s.gasto), 0)
+  const gasto = campanhas.reduce(
+    (acc, c) => acc + c.snapshots.reduce((soma, s) => soma + num(s.gasto), 0),
+    0,
+  )
   const receita = latests.reduce((acc, s) => acc + num(s.receitaConfirmada), 0)
   const conversoes = latests.reduce((acc, s) => acc + num(s.conversoes), 0)
   const dates = latests.map((s) => new Date(s.dataSnapshot))
@@ -112,17 +118,11 @@ export type CampanhaRollups = {
 }
 
 /**
- * Rollup próprio da Campanha (D4, design.md) — distinto do rollup de
- * ProdutoAfiliado. `gasto` é a SOMA de todos os snapshots da campanha — grão
- * diário (delta por dia), fiel ao GAQL e à materialização de calendário do
- * envelope de ingestão (D2: dia sem métrica = zero, revisão retroativa
- * atualiza o dia específico). Isso é deliberadamente diferente da leitura
- * "latest" usada pelo rollup de `ProdutoAfiliado` (que soma o snapshot mais
- * recente de cada campanha) — aquela convenção vem da entrada manual antiga
- * (`/campanhas/[id]/snapshots`, cumulativa-até-a-data) e permanece correta
- * para quem só usa entrada manual. Uma campanha não deve misturar as duas
- * vias (manual cumulativa + ingestão automática diária) — se misturar, a
- * soma aqui superestima o gasto.
+ * Rollup próprio da Campanha. `gasto` é a SOMA de todos os snapshots da
+ * campanha: cada `gasto` é o gasto do período terminado em `dataSnapshot`
+ * (diário na ingestão automática; delta desde a leitura anterior na entrada
+ * manual/CSV, derivado em `gasto-acumulado.ts`). A soma é, portanto, o último
+ * acumulado informado — e continua certa se a campanha misturar as duas vias.
  *
  * `receita` é a soma de comissões de vendas confirmadas atribuídas a esta
  * campanha — VendaAfiliado é a fonte de verdade de ROI, não
