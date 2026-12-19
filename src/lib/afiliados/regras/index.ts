@@ -13,6 +13,16 @@ import { avaliarRegraSemTracao } from "./sem-tracao"
  * recuo só em `ESCALANDO`). Chamado a cada escrita relevante de
  * `CampanhaSnapshot`/`VendaAfiliado` (afiliados-regras-teste-escala).
  */
+/** Reavalia campanhas TESTANDO depois da expiração dos itens da regra antiga de teto. */
+export async function reavaliarCampanhasTestando(client: PrismaClient): Promise<number> {
+  const campanhas = await client.campanha.findMany({
+    where: { status: "TESTANDO" },
+    select: { id: true },
+  })
+  for (const c of campanhas) await avaliarRegrasCampanha(client, c.id)
+  return campanhas.length
+}
+
 export async function avaliarRegrasCampanha(client: PrismaClient, campanhaId: string): Promise<void> {
   await avaliarRegraTesteCampanha(client, campanhaId)
   await avaliarRegraSemTracao(client, campanhaId)

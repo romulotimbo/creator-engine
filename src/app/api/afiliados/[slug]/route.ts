@@ -60,6 +60,9 @@ export async function PUT(req: Request, { params }: Params) {
         ...(body.observacoes !== undefined ? { observacoes: body.observacoes || null } : {}),
         ...(body.metaGasto !== undefined ? { metaGasto: body.metaGasto } : {}),
         ...(body.metaRoas !== undefined ? { metaRoas: body.metaRoas } : {}),
+        ...(body.currencyCode !== undefined ? { currencyCode: body.currencyCode || null } : {}),
+        ...(body.timeZone !== undefined ? { timeZone: body.timeZone || null } : {}),
+        ...(body.googleAdsCustomerId !== undefined ? { googleAdsCustomerId: body.googleAdsCustomerId || null } : {}),
       },
     })
     return NextResponse.json(updated)

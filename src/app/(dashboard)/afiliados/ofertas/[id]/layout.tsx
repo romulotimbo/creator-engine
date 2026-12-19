@@ -44,6 +44,7 @@ export default async function OfertaCapsulaLayout({
     ? {
         id: oferta.id,
         nome: oferta.nome,
+        nomeCurto: oferta.nomeCurto,
         plataformas: oferta.plataformas,
         vertical: oferta.vertical,
         geoPrioritario: oferta.geoPrioritario,
@@ -76,6 +77,7 @@ export default async function OfertaCapsulaLayout({
   const produtoOp: ProdutoOperacao | null = produto
     ? {
         id: produto.id,
+        nomeCurto: produto.nomeCurto,
         status: produto.status,
         comissaoValor: n(produto.comissaoValor),
         budgetTesteAlocado: n(produto.budgetTesteAlocado),
@@ -94,7 +96,7 @@ export default async function OfertaCapsulaLayout({
       <div>
         <PageHeader
           kicker={`Afiliados · Oferta${oferta ? "" : " (produto sem Radar)"}`}
-          title={c.nome}
+          title={c.oferta?.nomeCurto?.trim() || c.produto?.nomeCurto?.trim() || c.nome}
           description={`${FASE_OFERTA_LABELS[fase]}${produto ? ` · ${PLATAFORMA_AFILIADO_LABELS[produto.plataformaAfil] ?? produto.plataformaAfil}` : ""}`}
           actions={
             <>

@@ -3,16 +3,12 @@ import type { PrismaClient } from "@prisma/client"
 import { avaliarRegraTeste, avaliarRegraTesteCampanha, tetoTesteUsd, checkoutsMinimosParaFaixa } from "./teste"
 
 describe("tetoTesteUsd", () => {
-  it("100% da comissão até US$100", () => {
+  it("100% da comissão em qualquer faixa", () => {
     expect(tetoTesteUsd(40)).toBe(40)
     expect(tetoTesteUsd(60)).toBe(60)
-    expect(tetoTesteUsd(80)).toBe(80)
     expect(tetoTesteUsd(100)).toBe(100)
-  })
-
-  it("teto fixo em US$100 acima de US$100", () => {
-    expect(tetoTesteUsd(250)).toBe(100)
-    expect(tetoTesteUsd(101)).toBe(100)
+    expect(tetoTesteUsd(177.41)).toBe(177.41)
+    expect(tetoTesteUsd(250)).toBe(250)
   })
 })
 
@@ -60,19 +56,36 @@ describe("avaliarRegraTeste", () => {
     expect(r.tetoAtingido).toBe(false)
   })
 
-  it("alerta de faixa alta antes do teto — comissão >100, 50-60% gasto, sem checkout", () => {
-    const r = avaliarRegraTeste({ comissaoValorUsd: 300, gastoAcumuladoUsd: 55, checkoutsCount: 0 })
+  it("comissão 177.41 e gasto 100 não atinge o teto", () => {
+    const r = avaliarRegraTeste({ comissaoValorUsd: 177.41, gastoAcumuladoUsd: 100, checkoutsCount: 0 })
+    expect(r.tetoUsd).toBe(177.41)
+    expect(r.tetoAtingido).toBe(false)
+  })
+
+  it("comissão 250 e gasto 100 não gera teto", () => {
+    const r = avaliarRegraTeste({ comissaoValorUsd: 250, gastoAcumuladoUsd: 100, checkoutsCount: 0 })
+    expect(r.tetoAtingido).toBe(false)
+  })
+
+  it("comissão 250 e gasto 250 gera teto", () => {
+    const r = avaliarRegraTeste({ comissaoValorUsd: 250, gastoAcumuladoUsd: 250, checkoutsCount: 0 })
+    expect(r.tetoAtingido).toBe(true)
+    expect(r.tetoUsd).toBe(250)
+  })
+
+  it("alerta de faixa alta antes do teto — comissão >100, ≥50% do teto, sem checkout", () => {
+    const r = avaliarRegraTeste({ comissaoValorUsd: 300, gastoAcumuladoUsd: 150, checkoutsCount: 0 })
     expect(r.alertaFaixaAlta).toBe(true)
     expect(r.tetoAtingido).toBe(false)
   })
 
   it("sem alerta abaixo de 50% do teto", () => {
-    const r = avaliarRegraTeste({ comissaoValorUsd: 300, gastoAcumuladoUsd: 40, checkoutsCount: 0 })
+    const r = avaliarRegraTeste({ comissaoValorUsd: 300, gastoAcumuladoUsd: 140, checkoutsCount: 0 })
     expect(r.alertaFaixaAlta).toBe(false)
   })
 
   it("sem alerta quando já há checkout", () => {
-    const r = avaliarRegraTeste({ comissaoValorUsd: 300, gastoAcumuladoUsd: 55, checkoutsCount: 1 })
+    const r = avaliarRegraTeste({ comissaoValorUsd: 300, gastoAcumuladoUsd: 150, checkoutsCount: 1 })
     expect(r.alertaFaixaAlta).toBe(false)
   })
 
@@ -82,7 +95,7 @@ describe("avaliarRegraTeste", () => {
   })
 
   it("alerta não dispara mais depois que o teto é atingido (evita item duplicado com o de teto)", () => {
-    const r = avaliarRegraTeste({ comissaoValorUsd: 300, gastoAcumuladoUsd: 100, checkoutsCount: 0 })
+    const r = avaliarRegraTeste({ comissaoValorUsd: 300, gastoAcumuladoUsd: 300, checkoutsCount: 0 })
     expect(r.tetoAtingido).toBe(true)
     expect(r.alertaFaixaAlta).toBe(false)
   })
@@ -97,15 +110,23 @@ function makeFakeDb(opts: {
 }) {
   const itens: Array<{ id: string; regra: string; tipoAlvo: string; alvoId: string; prioridade: string; status: string }> = []
   let nextId = 1
+  const gasto = opts.gastoTotalAcumulado
   const client = {
     campanha: {
       findUnique: async () => ({
         id: opts.campanhaId,
         status: opts.status,
-        gastoTotalAcumulado: opts.gastoTotalAcumulado,
-        produto: { comissaoValor: opts.comissaoValor },
-        snapshots: [{ checkoutsCount: opts.checkoutsCount }],
+        moeda: "USD",
+        gastoTotalAcumulado: gasto,
+        produto: { comissaoValor: opts.comissaoValor, moeda: "USD" },
+        contaTrafego: { currencyCode: "USD" },
+        snapshots: [{ checkoutsCount: opts.checkoutsCount, gasto, dataSnapshot: new Date("2026-12-18T00:00:00Z") }],
       }),
+    },
+    taxaCambioPtax: {
+      findUnique: async () => null,
+      findFirst: async () => null,
+      upsert: async () => ({}),
     },
     itemFila: {
       findFirst: async ({
@@ -176,11 +197,23 @@ describe("avaliarRegraTesteCampanha (trigger)", () => {
       campanhaId: "c1",
       status: "TESTANDO",
       comissaoValor: 300,
-      gastoTotalAcumulado: 55,
+      gastoTotalAcumulado: 150,
       checkoutsCount: 0,
     })
     await avaliarRegraTesteCampanha(client, "c1")
     expect(itens).toHaveLength(1)
     expect(itens[0].regra).toBe("teste.alertaFaixaAlta")
+  })
+
+  it("comissão 177.41 e gasto 100 não gera item de teto", async () => {
+    const { client, itens } = makeFakeDb({
+      campanhaId: "c1",
+      status: "TESTANDO",
+      comissaoValor: 177.41,
+      gastoTotalAcumulado: 100,
+      checkoutsCount: 0,
+    })
+    await avaliarRegraTesteCampanha(client, "c1")
+    expect(itens.filter((i) => i.regra === "teste.tetoComissao")).toHaveLength(0)
   })
 })

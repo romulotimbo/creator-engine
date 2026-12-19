@@ -5,6 +5,17 @@ import { despertarFilaAdiada } from "./fila"
 import { faseDaOferta, faseEhAtiva, type FaseOferta } from "./oferta-fase"
 import { rotinaDoSop, rotinaVencida, sopParaRegra } from "@/lib/sops/gatilho"
 import { todayInSaoPaulo } from "./snapshot"
+import { criarConversorUsd } from "./ptax"
+import { tetoTesteUsd } from "./regras/teste"
+import { reavaliarCampanhasTestando } from "./regras"
+import {
+  campanhaNovaAte7d,
+  diasEntre,
+  nomeExibido,
+  revisaoVencida,
+  seloUltimaEdicao,
+  statusEntregaCampanha,
+} from "./painel-hoje"
 
 /**
  * Painel gerencial de Afiliados (afiliados-visao-gerencial, F1).
@@ -102,9 +113,12 @@ export type ResumoRetorno = {
   gasto: number
   comissaoAprovada: number
   comissaoPendente: number
+  comissaoEstornada: number
   comissaoProjetada: number
   vendasAprovadas: number
   vendasPendentes: number
+  lucro: number
+  cpaReal: number | null
   roiConfirmado: number | null
   roiProjetado: number | null
 }
@@ -114,9 +128,12 @@ export function retornoVazio(): ResumoRetorno {
     gasto: 0,
     comissaoAprovada: 0,
     comissaoPendente: 0,
+    comissaoEstornada: 0,
     comissaoProjetada: 0,
     vendasAprovadas: 0,
     vendasPendentes: 0,
+    lucro: 0,
+    cpaReal: null,
     roiConfirmado: null,
     roiProjetado: null,
   }
@@ -148,9 +165,13 @@ export function resumirRetorno(
       r.comissaoPendente += valor
       r.vendasPendentes++
       r.comissaoProjetada += valor * (taxas[v.plataformaAfil]?.taxa ?? taxaPadrao)
+    } else if (v.status === "ESTORNADA") {
+      r.comissaoEstornada += valor
     }
   }
   r.comissaoProjetada += r.comissaoAprovada
+  r.lucro = r.comissaoAprovada - gasto
+  r.cpaReal = r.vendasAprovadas > 0 ? gasto / r.vendasAprovadas : null
   r.roiConfirmado = gasto > 0 ? (r.comissaoAprovada - gasto) / gasto : null
   r.roiProjetado = gasto > 0 ? (r.comissaoProjetada - gasto) / gasto : null
   return r
@@ -244,37 +265,69 @@ export function snapshotAtrasado(
 
 export const DIAS_VENDA_PENDENTE_ANTIGA = 30
 
-export type OfertaAtivaPainel = {
-  id: string // OfertaDecisao.id, ou ProdutoAfiliado.id quando o produto não veio do Radar
+export type JanelaPlacar = "ontem" | "7d" | "mes"
+
+export type ItemFilaPainel = {
+  id: string
+  tipoAlvo: string
+  alvoId: string
+  alvoLabel: string
+  regra: string
+  prioridade: string
+  resumo: string
+  status: string
+  evidencia: Record<string, unknown> | null
+  createdAt: string
+  sop: { titulo: string; href: string } | null
+  seloEdicao: string | null
+}
+
+export type CampanhaAtivaPainel = {
+  id: string
   nome: string
+  status: string
+  gastoPeriodo: number
+  gastoAcumuladoUsd: number | null
+  tetoUsd: number | null
+  comissaoUsd: number | null
+  checkoutsCount: number | null
+  selo7d: boolean
+  statusEntrega: string
+  seloEdicao: string | null
+}
+
+export type OfertaAtivaPainel = {
+  id: string
+  nome: string
+  nomeBruto: string
   fase: FaseOferta
   produtoId: string
   produtoStatus: string
+  comissaoUsd: number | null
+  comissaoAlta: boolean
   retorno: ResumoRetorno
-  campanhas: Array<{ id: string; nome: string; status: string; gastoPeriodo: number }>
-  itensFila: Array<{
-    id: string
-    tipoAlvo: string
-    alvoId: string
-    alvoLabel: string
-    regra: string
-    prioridade: string
-    resumo: string
-    status: string
-    evidencia: Record<string, unknown> | null
-    createdAt: string
-    sop: { titulo: string; href: string } | null
-  }>
+  campanhas: CampanhaAtivaPainel[]
+  itensFila: ItemFilaPainel[]
 }
 
 export type NovaOfertaPainel = {
   id: string
   nome: string
+  nomeBruto: string
   fase: FaseOferta
   score: number
   comissaoValor: number | null
+  brandBiddingPermitido: boolean | null
   nextReviewAt: string | null
   revisaoVencida: boolean
+}
+
+export type PlacarJanela = {
+  janela: JanelaPlacar
+  inicio: string
+  fim: string
+  retorno: ReturnType<typeof agregarRetorno>
+  mostrarEscala: boolean
 }
 
 export type PainelAfiliados = {
@@ -282,12 +335,27 @@ export type PainelAfiliados = {
   inicio: string
   fim: string
   retorno: ReturnType<typeof agregarRetorno>
+  placar: PlacarJanela[]
+  analise: { periodo: PeriodoPainel; retorno: ReturnType<typeof agregarRetorno> } | null
   taxas: Record<string, TaxaAprovacao>
   taxaPadrao: number
+  faltouPtax: boolean
   ofertasAtivas: OfertaAtivaPainel[]
+  filaDoDia: ItemFilaPainel[]
   novasOfertas: NovaOfertaPainel[]
   revisoesVencidas: number
+  ofertasEmTeste: number
+  limiteOfertasEmTeste: number
+  carteiraCheia: boolean
   rotinas: Array<{ sopId: string; titulo: string; rotina: "DIARIA" | "SEMANAL" | "MENSAL"; ultimaConclusao: string | null; vencida: boolean }>
+  rotinaDiaria: {
+    sopId: string
+    titulo: string
+    passos: Array<{ id: string; titulo: string; ordem: number }>
+    execucaoId: string | null
+    passosConcluidos: string[]
+    vencida: boolean
+  } | null
   saude: {
     naoReconciliados: number
     divergencias: Array<{ campanhaId: string; nome: string; status: string; gasto: number }>
@@ -299,23 +367,42 @@ export type PainelAfiliados = {
     }>
     vendasPendentesAntigas: number
     vendasSemCampanha: number
+    sync: {
+      status: string | null
+      capturedAt: string | null
+      atrasado: boolean
+      resourcesCollected: string[]
+      complianceColetado: boolean
+      changeColetado: boolean
+      termosColetados: boolean
+    }
+    politicas: Array<{ campanhaId: string; nome: string; primaryStatus: string | null }>
+    politicasNaoColetado: boolean
   }
 }
 
 const PRIORIDADE_ORDEM: Record<string, number> = { ALTA: 0, MEDIA: 1, BAIXA: 2 }
+
+function janelaOntem(agora: Date): { inicio: Date; fim: Date } {
+  const hoje = todayInSaoPaulo(agora)
+  const ontem = new Date(hoje.getTime() - DIA_MS)
+  return { inicio: ontem, fim: ontem }
+}
 
 export async function carregarPainel(
   client: PrismaClient,
   opts: { periodo: PeriodoPainel; agora?: Date },
 ): Promise<PainelAfiliados> {
   const agora = opts.agora ?? new Date()
-  const { inicio, fim } = intervaloPeriodo(opts.periodo, agora)
-  const fimExclusivo = new Date(fim.getTime() + DIA_MS)
-  const janelaDivergencia = new Date(inicioDoDiaUtc(agora).getTime() - 14 * DIA_MS)
+  const analisePedida = opts.periodo === "30d" || opts.periodo === "90d"
+  const { inicio, fim } = intervaloPeriodo(analisePedida ? opts.periodo : "mes", agora)
 
-  const [taxaPadrao, amostraMin] = await Promise.all([
+  const [taxaPadrao, amostraMin, limiteTeste, comissaoAltaUsd, syncAtrasoHoras] = await Promise.all([
     getLimiar(client, "afiliados.taxaAprovacaoPadrao"),
     getLimiar(client, "afiliados.taxaAprovacaoAmostraMin"),
+    getLimiar(client, "afiliados.limiteOfertasEmTeste"),
+    getLimiar(client, "afiliados.comissaoAltaUsd"),
+    getLimiar(client, "afiliados.syncAtrasoHoras"),
   ])
 
   const sopsComGatilho = await client.sop.findMany({
@@ -324,100 +411,241 @@ export async function carregarPainel(
       id: true,
       titulo: true,
       gatilho: true,
-      execucoes: { where: { status: "concluida" }, orderBy: { concluidaEm: "desc" }, take: 1, select: { concluidaEm: true } },
+      passos: { orderBy: { ordem: "asc" }, select: { id: true, titulo: true, ordem: true } },
+      execucoes: {
+        orderBy: { iniciadaEm: "desc" },
+        take: 8,
+        select: { id: true, status: true, concluidaEm: true, iniciadaEm: true, passosConcluidos: true },
+      },
     },
   })
 
   await despertarFilaAdiada(client, agora)
-  const [campanhas, vendasPeriodo, vendas90d, ultimosSnapshots, ultimasLinhasIndice, ofertas, produtosOrfaos, itensFila, naoReconciliados, vendasPendentesAntigas] =
-    await Promise.all([
-      client.campanha.findMany({
-        select: {
-          id: true,
-          nomeCampanhaGoogleAds: true,
-          status: true,
-          dataInicio: true,
-          createdAt: true,
-          updatedAt: true,
-          produtoId: true,
-          snapshots: {
-            where: { dataSnapshot: { gte: inicio < janelaDivergencia ? inicio : janelaDivergencia, lt: fimExclusivo } },
-            select: { dataSnapshot: true, gasto: true },
-          },
-          statusLogs: { orderBy: { data: "desc" }, take: 1, select: { statusNovo: true, data: true } },
+  await reavaliarCampanhasTestando(client)
+
+  const conv = criarConversorUsd(client)
+
+  const [
+    campanhas,
+    vendas90dFull,
+    vendas90d,
+    ultimosSnapshots,
+    ultimasLinhasIndice,
+    ofertas,
+    produtosOrfaos,
+    itensFila,
+    naoReconciliados,
+    vendasPendentesAntigas,
+    ultimoSync,
+  ] = await Promise.all([
+    client.campanha.findMany({
+      select: {
+        id: true,
+        nomeCampanhaGoogleAds: true,
+        status: true,
+        dataInicio: true,
+        createdAt: true,
+        updatedAt: true,
+        produtoId: true,
+        moeda: true,
+        adsPrimaryStatus: true,
+        adsAdCompliance: true,
+        gastoTotalAcumulado: true,
+        contaTrafego: { select: { currencyCode: true } },
+        snapshots: {
+          select: { dataSnapshot: true, gasto: true, impressoes: true, checkoutsCount: true },
         },
-      }),
-      client.vendaAfiliado.findMany({
-        where: { data: { gte: inicio, lt: fimExclusivo } },
-        select: { campanhaId: true, produtoId: true, plataformaAfil: true, status: true, valorComissao: true },
-      }),
-      client.vendaAfiliado.findMany({
-        where: { data: { gte: new Date(agora.getTime() - 90 * DIA_MS) }, status: { in: [...RESOLVIDAS] } },
-        select: { plataformaAfil: true, status: true },
-      }),
-      client.campanhaSnapshot.groupBy({ by: ["campanhaId"], _max: { dataSnapshot: true } }),
-      client.indiceCampanha.findMany({
-        where: { campanha: { status: { in: ["TESTANDO", "ESCALANDO"] } }, linhas: { some: {} } },
-        select: { campanhaId: true, linhas: { orderBy: { capturadaEm: "desc" }, take: 1, select: { capturadaEm: true } } },
-      }),
-      client.ofertaDecisao.findMany({
-        select: {
-          id: true,
-          nome: true,
-          statusDecisao: true,
-          scoreCalculado: true,
-          comissaoValor: true,
-          nextReviewAt: true,
-          produtosGerados: {
-            select: { id: true, nome: true, status: true, nextReviewAt: true, campanhas: { select: { id: true, status: true } } },
+        statusLogs: { orderBy: { data: "desc" }, take: 1, select: { statusNovo: true, data: true } },
+        changeEvents: { orderBy: { changedAt: "desc" }, take: 1, select: { changedAt: true } },
+      },
+    }),
+    client.vendaAfiliado.findMany({
+      where: { data: { gte: new Date(agora.getTime() - 90 * DIA_MS) } },
+      select: { campanhaId: true, produtoId: true, plataformaAfil: true, status: true, valorComissao: true, data: true },
+    }),
+    client.vendaAfiliado.findMany({
+      where: { data: { gte: new Date(agora.getTime() - 90 * DIA_MS) }, status: { in: [...RESOLVIDAS] } },
+      select: { plataformaAfil: true, status: true },
+    }),
+    client.campanhaSnapshot.groupBy({ by: ["campanhaId"], _max: { dataSnapshot: true } }),
+    client.indiceCampanha.findMany({
+      where: { campanha: { status: { in: ["TESTANDO", "ESCALANDO"] } }, linhas: { some: {} } },
+      select: { campanhaId: true, linhas: { orderBy: { capturadaEm: "desc" }, take: 1, select: { capturadaEm: true } } },
+    }),
+    client.ofertaDecisao.findMany({
+      select: {
+        id: true,
+        nome: true,
+        nomeCurto: true,
+        statusDecisao: true,
+        scoreCalculado: true,
+        comissaoValor: true,
+        brandBiddingPermitido: true,
+        nextReviewAt: true,
+        produtosGerados: {
+          select: {
+            id: true,
+            nome: true,
+            nomeCurto: true,
+            status: true,
+            nextReviewAt: true,
+            comissaoValor: true,
+            moeda: true,
+            campanhas: { select: { id: true, status: true } },
           },
         },
-      }),
-      client.produtoAfiliado.findMany({
-        where: { ofertaDecisaoId: null },
-        select: { id: true, nome: true, status: true, nextReviewAt: true, campanhas: { select: { id: true, status: true } } },
-      }),
-      client.itemFila.findMany({
-        where: { status: "ABERTO" },
-        orderBy: { createdAt: "desc" },
-      }),
-      client.campanhaNaoReconciliada.count({ where: { resolvidoEm: null } }),
-      client.vendaAfiliado.count({
-        where: { status: "PENDENTE", data: { lt: new Date(agora.getTime() - DIA_MS * DIAS_VENDA_PENDENTE_ANTIGA) } },
-      }),
-    ])
+      },
+    }),
+    client.produtoAfiliado.findMany({
+      where: { ofertaDecisaoId: null },
+      select: {
+        id: true,
+        nome: true,
+        nomeCurto: true,
+        status: true,
+        nextReviewAt: true,
+        comissaoValor: true,
+        moeda: true,
+        campanhas: { select: { id: true, status: true } },
+      },
+    }),
+    client.itemFila.findMany({
+      where: { status: "ABERTO" },
+      orderBy: { createdAt: "desc" },
+    }),
+    client.campanhaNaoReconciliada.count({ where: { resolvidoEm: null } }),
+    client.vendaAfiliado.count({
+      where: { status: "PENDENTE", data: { lt: new Date(agora.getTime() - DIA_MS * DIAS_VENDA_PENDENTE_ANTIGA) } },
+    }),
+    client.adsSyncRun.findFirst({ orderBy: { capturedAt: "desc" } }),
+  ])
 
   const taxas = taxasPorPlataforma(vendas90d, { padrao: taxaPadrao, amostraMin })
+  const produtoMoeda = new Map<string, string | null>()
+  for (const o of ofertas) {
+    for (const p of o.produtosGerados) produtoMoeda.set(p.id, p.moeda)
+  }
+  for (const p of produtosOrfaos) produtoMoeda.set(p.id, p.moeda)
 
-  const noPeriodo = (d: Date) => d.getTime() >= inicio.getTime() && d.getTime() < fimExclusivo.getTime()
-  const gastoPeriodo = new Map(
-    campanhas.map((c) => [
-      c.id,
-      c.snapshots.filter((s) => noPeriodo(new Date(s.dataSnapshot))).reduce((acc, s) => acc + n(s.gasto), 0),
-    ]),
-  )
   const campanhaPorId = new Map(campanhas.map((c) => [c.id, c]))
 
-  const retorno = agregarRetorno(
-    campanhas.map((c) => ({ id: c.id, status: c.status, gastoPeriodo: gastoPeriodo.get(c.id) ?? 0 })),
-    vendasPeriodo,
-    taxas,
-    taxaPadrao,
-  )
+  async function gastoUsdNoIntervalo(campanhaId: string, ini: Date, fimInc: Date): Promise<number> {
+    const c = campanhaPorId.get(campanhaId)
+    if (!c) return 0
+    const moeda = c.moeda ?? c.contaTrafego?.currencyCode ?? null
+    const fimEx = new Date(fimInc.getTime() + DIA_MS)
+    let total = 0
+    for (const s of c.snapshots) {
+      const d = new Date(s.dataSnapshot)
+      if (d.getTime() < ini.getTime() || d.getTime() >= fimEx.getTime()) continue
+      const usd = await conv.converter(n(s.gasto), moeda, d)
+      if (usd != null) total += usd
+    }
+    return total
+  }
 
-  // Ofertas: OfertaDecisao (+ produto gerado) e produtos órfãos (sem Radar).
+  async function vendasUsdNoIntervalo(ini: Date, fimInc: Date) {
+    const fimEx = new Date(fimInc.getTime() + DIA_MS)
+    const out: Array<VendaPainel & { data: Date }> = []
+    for (const v of vendas90dFull) {
+      const d = new Date(v.data)
+      if (d.getTime() < ini.getTime() || d.getTime() >= fimEx.getTime()) continue
+      const moeda = (v.produtoId && produtoMoeda.get(v.produtoId)) || null
+      const usd = await conv.converter(n(v.valorComissao), moeda, d)
+      if (usd == null) continue
+      out.push({ ...v, valorComissao: usd, data: d })
+    }
+    return out
+  }
+
+  async function retornoDaJanela(ini: Date, fimInc: Date) {
+    const vendas = await vendasUsdNoIntervalo(ini, fimInc)
+    const camps = []
+    for (const c of campanhas) {
+      camps.push({ id: c.id, status: c.status, gastoPeriodo: await gastoUsdNoIntervalo(c.id, ini, fimInc) })
+    }
+    return agregarRetorno(camps, vendas, taxas, taxaPadrao)
+  }
+
+  const ontem = janelaOntem(agora)
+  const j7 = intervaloPeriodo("7d", agora)
+  const jMes = intervaloPeriodo("mes", agora)
+  const placar: PlacarJanela[] = []
+  for (const [janela, iv] of [
+    ["ontem", ontem],
+    ["7d", j7],
+    ["mes", jMes],
+  ] as const) {
+    const retornoJ = await retornoDaJanela(iv.inicio, iv.fim)
+    placar.push({
+      janela,
+      inicio: iv.inicio.toISOString(),
+      fim: iv.fim.toISOString(),
+      retorno: retornoJ,
+      mostrarEscala: retornoJ.escala.gasto > 0 || retornoJ.escala.comissaoAprovada > 0 || retornoJ.escala.comissaoPendente > 0,
+    })
+  }
+
+  const retorno = placar.find((p) => p.janela === "mes")!.retorno
+  const analise = analisePedida
+    ? { periodo: opts.periodo, retorno: await retornoDaJanela(inicio, fim) }
+    : null
+
+  const resources = ultimoSync?.resourcesCollected ?? []
+  const complianceColetado = resources.includes("ad_group_ad")
+  const changeColetado = resources.includes("change_event")
+  const termosColetados = resources.includes("search_term_view")
+  const syncCaptured = ultimoSync?.capturedAt ?? null
+  const horasSync = syncCaptured ? (agora.getTime() - syncCaptured.getTime()) / 3_600_000 : Infinity
+  const syncAtrasado = !ultimoSync || horasSync > syncAtrasoHoras
+
+  type ProdutoUnidade = {
+    id: string
+    nome: string
+    nomeCurto: string | null
+    status: string
+    nextReviewAt: Date | null
+    comissaoValor: { toString(): string } | number | null
+    moeda: string | null
+    campanhas: Array<{ id: string; status: string }>
+  }
   type OfertaUnidade = {
     id: string
     nome: string
+    nomeCurto: string | null
     fase: FaseOferta
-    produto: { id: string; nome: string; status: string; campanhas: Array<{ id: string; status: string }> } | null
+    score: number
+    comissaoValor: number | null
+    brandBiddingPermitido: boolean | null
+    nextReviewAt: Date | null
+    produto: ProdutoUnidade | null
   }
   const unidades: OfertaUnidade[] = [
     ...ofertas.map((o) => {
-      const produto = o.produtosGerados[0] ?? null
-      return { id: o.id, nome: o.nome, fase: faseDaOferta({ statusDecisao: o.statusDecisao, produto }), produto }
+      const produto = (o.produtosGerados[0] ?? null) as ProdutoUnidade | null
+      return {
+        id: o.id,
+        nome: o.nome,
+        nomeCurto: o.nomeCurto,
+        fase: faseDaOferta({ statusDecisao: o.statusDecisao, produto }),
+        score: o.scoreCalculado,
+        comissaoValor: o.comissaoValor != null ? n(o.comissaoValor) : produto?.comissaoValor != null ? n(produto.comissaoValor) : null,
+        brandBiddingPermitido: o.brandBiddingPermitido,
+        nextReviewAt: o.nextReviewAt,
+        produto,
+      }
     }),
-    ...produtosOrfaos.map((p) => ({ id: p.id, nome: p.nome, fase: faseDaOferta({ produto: p }), produto: p })),
+    ...produtosOrfaos.map((p) => ({
+      id: p.id,
+      nome: p.nome,
+      nomeCurto: p.nomeCurto,
+      fase: faseDaOferta({ produto: p }),
+      score: 0,
+      comissaoValor: p.comissaoValor != null ? n(p.comissaoValor) : null,
+      brandBiddingPermitido: null,
+      nextReviewAt: p.nextReviewAt,
+      produto: p as ProdutoUnidade,
+    })),
   ]
 
   const itensPorCampanha = new Map<string, typeof itensFila>()
@@ -428,78 +656,171 @@ export async function carregarPainel(
     itensPorCampanha.set(item.alvoId, lista)
   }
 
-  const ofertasAtivas: OfertaAtivaPainel[] = unidades
-    .filter((u) => u.produto && faseEhAtiva(u.fase))
-    .map((u) => {
-      const produto = u.produto!
-      const ids = new Set(produto.campanhas.map((c) => c.id))
-      const gasto = [...ids].reduce((acc, id) => acc + (gastoPeriodo.get(id) ?? 0), 0)
-      const vendas = vendasPeriodo.filter((v) => v.produtoId === produto.id || (v.campanhaId && ids.has(v.campanhaId)))
-      const itens = produto.campanhas
-        .flatMap((c) => itensPorCampanha.get(c.id) ?? [])
-        .sort((a, b) => PRIORIDADE_ORDEM[a.prioridade] - PRIORIDADE_ORDEM[b.prioridade])
-      return {
-        id: u.id,
-        nome: u.nome,
-        fase: u.fase,
-        produtoId: produto.id,
-        produtoStatus: produto.status,
-        retorno: resumirRetorno(gasto, vendas, taxas, taxaPadrao),
-        campanhas: produto.campanhas
-          .filter((c) => c.status === "TESTANDO" || c.status === "ESCALANDO")
-          .map((c) => ({
-            id: c.id,
-            nome: campanhaPorId.get(c.id)?.nomeCampanhaGoogleAds ?? c.id,
-            status: c.status,
-            gastoPeriodo: gastoPeriodo.get(c.id) ?? 0,
-          })),
-        itensFila: itens.map((i) => ({
-          id: i.id,
-          tipoAlvo: i.tipoAlvo,
-          alvoId: i.alvoId,
-          alvoLabel: campanhaPorId.get(i.alvoId)?.nomeCampanhaGoogleAds ?? i.alvoId,
-          regra: i.regra,
-          prioridade: i.prioridade,
-          resumo: i.resumo,
-          status: i.status,
-          evidencia: i.evidencia as Record<string, unknown> | null,
-          createdAt: i.createdAt.toISOString(),
-          sop: (() => {
-            const sop = sopParaRegra(sopsComGatilho, i.regra)
-            return sop ? { titulo: sop.titulo, href: `/afiliados/ofertas/${u.id}?aba=sops` } : null
-          })(),
-        })),
-      }
-    })
-    .sort((a, b) => {
-      const pa = Math.min(...a.itensFila.map((i) => PRIORIDADE_ORDEM[i.prioridade]), 9)
-      const pb = Math.min(...b.itensFila.map((i) => PRIORIDADE_ORDEM[i.prioridade]), 9)
-      return pa - pb || b.retorno.gasto - a.retorno.gasto
-    })
-
-  const hoje = agora.getTime()
-  const vencida = (d: Date | null | undefined) => !!d && d.getTime() <= hoje
-  const novasOfertas: NovaOfertaPainel[] = ofertas
-    .map((o) => ({ o, fase: faseDaOferta({ statusDecisao: o.statusDecisao, produto: o.produtosGerados[0] ?? null }) }))
-    .filter(({ fase }) => fase === "GARIMPO" || fase === "ANALISE" || fase === "APROVADA")
-    .map(({ o, fase }) => ({
-      id: o.id,
-      nome: o.nome,
-      fase,
-      score: o.scoreCalculado,
-      comissaoValor: o.comissaoValor != null ? n(o.comissaoValor) : null,
-      nextReviewAt: o.nextReviewAt?.toISOString() ?? null,
-      revisaoVencida: vencida(o.nextReviewAt),
-    }))
-    .sort((a, b) => Number(b.revisaoVencida) - Number(a.revisaoVencida) || b.score - a.score)
-    .slice(0, 8)
-
-  const revisoesVencidas =
-    ofertas.filter((o) => vencida(o.nextReviewAt)).length +
-    ofertas.flatMap((o) => o.produtosGerados).filter((p) => vencida(p.nextReviewAt)).length +
-    produtosOrfaos.filter((p) => vencida(p.nextReviewAt)).length
-
   const ultimoSnapshotPorCampanha = new Map(ultimosSnapshots.map((s) => [s.campanhaId, s._max.dataSnapshot]))
+  const ultimaLinhaIndicePorCampanha = new Map<string, Date>()
+  for (const i of ultimasLinhasIndice) {
+    const d = i.linhas[0]?.capturadaEm
+    const atual = ultimaLinhaIndicePorCampanha.get(i.campanhaId)
+    if (d && (!atual || d > atual)) ultimaLinhaIndicePorCampanha.set(i.campanhaId, d)
+  }
+
+  function seloDaCampanha(campanhaId: string): string | null {
+    const c = campanhaPorId.get(campanhaId)
+    return seloUltimaEdicao({
+      changeColetado,
+      ultimoChangeAt: c?.changeEvents[0]?.changedAt ?? null,
+      agora,
+    })
+  }
+
+  const mesIni = jMes.inicio
+  const ofertasAtivas: OfertaAtivaPainel[] = []
+  for (const u of unidades.filter((x) => x.produto && faseEhAtiva(x.fase))) {
+    const produto = u.produto!
+    const ids = new Set(produto.campanhas.map((c) => c.id))
+    let gasto = 0
+    for (const id of ids) gasto += await gastoUsdNoIntervalo(id, mesIni, jMes.fim)
+    const vendas = (await vendasUsdNoIntervalo(mesIni, jMes.fim)).filter(
+      (v) => v.produtoId === produto.id || (v.campanhaId && ids.has(v.campanhaId)),
+    )
+    const comissaoBruta = produto.comissaoValor != null ? n(produto.comissaoValor) : u.comissaoValor
+    const comissaoUsd =
+      comissaoBruta == null ? null : await conv.converter(comissaoBruta, produto.moeda, agora)
+    const itens = produto.campanhas
+      .flatMap((c) => itensPorCampanha.get(c.id) ?? [])
+      .sort((a, b) => PRIORIDADE_ORDEM[a.prioridade] - PRIORIDADE_ORDEM[b.prioridade])
+
+    const campanhasUi: CampanhaAtivaPainel[] = []
+    for (const c of produto.campanhas.filter((x) => x.status === "TESTANDO" || x.status === "ESCALANDO")) {
+      const full = campanhaPorId.get(c.id)
+      const snaps = full?.snapshots ?? []
+      const ultimo = [...snaps].sort((a, b) => new Date(b.dataSnapshot).getTime() - new Date(a.dataSnapshot).getTime())[0]
+      const atividade = atividadeMaisRecente(
+        ultimoSnapshotPorCampanha.get(c.id) ?? null,
+        ultimaLinhaIndicePorCampanha.get(c.id) ?? null,
+      )
+      const atrasada = full ? snapshotAtrasado(full, atividade?.data ?? null, agora) : false
+      let gastoAcum = 0
+      let gastoOk = true
+      const moedaGasto = full?.moeda ?? full?.contaTrafego?.currencyCode ?? produto.moeda
+      for (const s of snaps) {
+        const usd = await conv.converter(n(s.gasto), moedaGasto, new Date(s.dataSnapshot))
+        if (usd == null) {
+          gastoOk = false
+          break
+        }
+        gastoAcum += usd
+      }
+      campanhasUi.push({
+        id: c.id,
+        nome: full?.nomeCampanhaGoogleAds ?? c.id,
+        status: c.status,
+        gastoPeriodo: await gastoUsdNoIntervalo(c.id, mesIni, jMes.fim),
+        gastoAcumuladoUsd: gastoOk ? gastoAcum : null,
+        tetoUsd: comissaoUsd != null ? tetoTesteUsd(comissaoUsd) : null,
+        comissaoUsd,
+        checkoutsCount: ultimo ? ultimo.checkoutsCount : null,
+        selo7d: full ? campanhaNovaAte7d(full.dataInicio, full.createdAt, agora) : false,
+        statusEntrega: full
+          ? statusEntregaCampanha({
+              adsPrimaryStatus: full.adsPrimaryStatus,
+              adsAdCompliance: full.adsAdCompliance,
+              complianceColetado,
+              snapshots: snaps.map((s) => ({ dataSnapshot: new Date(s.dataSnapshot), impressoes: s.impressoes })),
+              dataInicio: full.dataInicio,
+              createdAt: full.createdAt,
+              agora,
+              atividadeAtrasada: atrasada,
+              diasSemMetrica: atividade ? diasEntre(atividade.data, todayInSaoPaulo(agora)) : 2,
+            })
+          : "Não coletado",
+        seloEdicao: seloDaCampanha(c.id),
+      })
+    }
+
+    ofertasAtivas.push({
+      id: u.id,
+      nome: nomeExibido(u.nomeCurto ?? produto.nomeCurto, u.nome),
+      nomeBruto: u.nome,
+      fase: u.fase,
+      produtoId: produto.id,
+      produtoStatus: produto.status,
+      comissaoUsd,
+      comissaoAlta: comissaoUsd != null && comissaoUsd >= comissaoAltaUsd,
+      retorno: resumirRetorno(gasto, vendas, taxas, taxaPadrao),
+      campanhas: campanhasUi,
+      itensFila: itens.map((i) => ({
+        id: i.id,
+        tipoAlvo: i.tipoAlvo,
+        alvoId: i.alvoId,
+        alvoLabel: campanhaPorId.get(i.alvoId)?.nomeCampanhaGoogleAds ?? i.alvoId,
+        regra: i.regra,
+        prioridade: i.prioridade,
+        resumo: i.resumo,
+        status: i.status,
+        evidencia: i.evidencia as Record<string, unknown> | null,
+        createdAt: i.createdAt.toISOString(),
+        sop: (() => {
+          const sop = sopParaRegra(sopsComGatilho, i.regra)
+          return sop ? { titulo: sop.titulo, href: `/afiliados/ofertas/${u.id}?aba=sops` } : null
+        })(),
+        seloEdicao: i.tipoAlvo === "CAMPANHA" ? seloDaCampanha(i.alvoId) : null,
+      })),
+    })
+  }
+  ofertasAtivas.sort((a, b) => {
+    const pa = Math.min(...a.itensFila.map((i) => PRIORIDADE_ORDEM[i.prioridade]), 9)
+    const pb = Math.min(...b.itensFila.map((i) => PRIORIDADE_ORDEM[i.prioridade]), 9)
+    return pa - pb || b.retorno.gasto - a.retorno.gasto
+  })
+
+  const filaDoDia: ItemFilaPainel[] = itensFila
+    .slice()
+    .sort((a, b) => PRIORIDADE_ORDEM[a.prioridade] - PRIORIDADE_ORDEM[b.prioridade])
+    .map((i) => ({
+      id: i.id,
+      tipoAlvo: i.tipoAlvo,
+      alvoId: i.alvoId,
+      alvoLabel: campanhaPorId.get(i.alvoId)?.nomeCampanhaGoogleAds ?? i.alvoId,
+      regra: i.regra,
+      prioridade: i.prioridade,
+      resumo: i.resumo,
+      status: i.status,
+      evidencia: i.evidencia as Record<string, unknown> | null,
+      createdAt: i.createdAt.toISOString(),
+      sop: (() => {
+        const sop = sopParaRegra(sopsComGatilho, i.regra)
+        return sop ? { titulo: sop.titulo, href: "/sops" } : null
+      })(),
+      seloEdicao: i.tipoAlvo === "CAMPANHA" ? seloDaCampanha(i.alvoId) : changeColetado ? null : "Não coletado",
+    }))
+
+  const radarUnidades = unidades.filter((u) => u.fase === "GARIMPO" || u.fase === "ANALISE" || u.fase === "APROVADA")
+  const novasTodas: NovaOfertaPainel[] = radarUnidades
+    .map((u) => ({
+      id: u.id,
+      nome: nomeExibido(u.nomeCurto ?? u.produto?.nomeCurto, u.nome),
+      nomeBruto: u.nome,
+      fase: u.fase,
+      score: u.score,
+      comissaoValor: u.comissaoValor,
+      brandBiddingPermitido: u.brandBiddingPermitido,
+      nextReviewAt: u.nextReviewAt?.toISOString() ?? null,
+      revisaoVencida: revisaoVencida(u.nextReviewAt, agora),
+    }))
+    .sort((a, b) => {
+      if (a.revisaoVencida !== b.revisaoVencida) return Number(b.revisaoVencida) - Number(a.revisaoVencida)
+      if (b.score !== a.score) return b.score - a.score
+      const ba = a.brandBiddingPermitido == null ? 0 : 1
+      const bb = b.brandBiddingPermitido == null ? 0 : 1
+      if (bb !== ba) return bb - ba
+      return Number((b.comissaoValor ?? 0) >= comissaoAltaUsd) - Number((a.comissaoValor ?? 0) >= comissaoAltaUsd)
+    })
+
+  const revisoesVencidas = novasTodas.filter((o) => o.revisaoVencida).length
+  const ofertasEmTeste = unidades.filter((u) => u.fase === "TESTE").length
+  const carteiraCheia = ofertasEmTeste >= limiteTeste
+  const novasOfertas = carteiraCheia ? [] : novasTodas.slice(0, 3)
 
   const divergencias = campanhas
     .map((c) => {
@@ -509,13 +830,6 @@ export async function carregarPainel(
     })
     .filter(({ gasto }) => gasto > 0)
     .map(({ c, gasto }) => ({ campanhaId: c.id, nome: c.nomeCampanhaGoogleAds, status: c.status, gasto }))
-
-  const ultimaLinhaIndicePorCampanha = new Map<string, Date>()
-  for (const i of ultimasLinhasIndice) {
-    const d = i.linhas[0]?.capturadaEm
-    const atual = ultimaLinhaIndicePorCampanha.get(i.campanhaId)
-    if (d && (!atual || d > atual)) ultimaLinhaIndicePorCampanha.set(i.campanhaId, d)
-  }
 
   const snapshotsAtrasados = campanhas
     .map((c) => ({
@@ -533,10 +847,18 @@ export async function carregarPainel(
       origemAtividade: atividade?.origem ?? null,
     }))
 
+  const politicas = campanhas
+    .filter((c) => {
+      const p = (c.adsPrimaryStatus ?? "").toUpperCase()
+      const comp = c.adsAdCompliance as { approved_limited_count?: number; disapproved_count?: number } | null
+      return p === "LIMITED" || p === "NOT_ELIGIBLE" || (comp?.approved_limited_count ?? 0) > 0 || (comp?.disapproved_count ?? 0) > 0
+    })
+    .map((c) => ({ campanhaId: c.id, nome: c.nomeCampanhaGoogleAds, primaryStatus: c.adsPrimaryStatus }))
+
   const rotinas = sopsComGatilho.flatMap((s) => {
     const r = rotinaDoSop(s.gatilho)
     if (!r || r.tipo !== "rotina") return []
-    const ultima = s.execucoes[0]?.concluidaEm ?? null
+    const ultima = s.execucoes.find((e) => e.status === "concluida")?.concluidaEm ?? null
     return [
       {
         sopId: s.id,
@@ -548,23 +870,56 @@ export async function carregarPainel(
     ]
   })
 
+  const sopDiaria = sopsComGatilho.find((s) => rotinaDoSop(s.gatilho)?.valor === "DIARIA")
+  const inicioHojeUtc = Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate())
+  const execHoje = sopDiaria?.execucoes.find((e) => e.iniciadaEm.getTime() >= inicioHojeUtc) ?? null
+  const rotinaDiaria = sopDiaria
+    ? {
+        sopId: sopDiaria.id,
+        titulo: sopDiaria.titulo,
+        passos: sopDiaria.passos,
+        execucaoId: execHoje?.id ?? null,
+        passosConcluidos: Array.isArray(execHoje?.passosConcluidos) ? (execHoje!.passosConcluidos as string[]) : [],
+        vencida: rotinaVencida("DIARIA", sopDiaria.execucoes.find((e) => e.status === "concluida")?.concluidaEm ?? null, agora),
+      }
+    : null
+
   return {
     periodo: opts.periodo,
     inicio: inicio.toISOString(),
     fim: fim.toISOString(),
     retorno,
+    placar,
+    analise,
     taxas,
     taxaPadrao,
+    faltouPtax: conv.faltouPtax,
     ofertasAtivas,
+    filaDoDia,
     novasOfertas,
     revisoesVencidas,
+    ofertasEmTeste,
+    limiteOfertasEmTeste: limiteTeste,
+    carteiraCheia,
     rotinas,
+    rotinaDiaria,
     saude: {
       naoReconciliados,
       divergencias,
       snapshotsAtrasados,
       vendasPendentesAntigas,
       vendasSemCampanha: retorno.vendasSemCampanha,
+      sync: {
+        status: ultimoSync?.status ?? null,
+        capturedAt: syncCaptured?.toISOString() ?? null,
+        atrasado: syncAtrasado,
+        resourcesCollected: resources,
+        complianceColetado,
+        changeColetado,
+        termosColetados,
+      },
+      politicas,
+      politicasNaoColetado: !complianceColetado,
     },
   }
 }

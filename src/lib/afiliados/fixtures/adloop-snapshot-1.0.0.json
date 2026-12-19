@@ -1,0 +1,164 @@
+{
+  "schema_version": "1.0.0",
+  "run_id": "2026-12-19T06:00:00-03:00_n8n_adloop_daily",
+  "source": {
+    "pipeline": "n8n_vpn",
+    "provider": "adloop",
+    "ads_api_version": "v26",
+    "trigger": "scheduled_daily",
+    "captured_at": "2026-12-19T09:00:42Z",
+    "sync_duration_ms": 14820,
+    "status": "partial_success",
+    "resources_collected": [
+      "campaign",
+      "ad_group_ad",
+      "search_term_view",
+      "change_event"
+    ]
+  },
+  "window": {
+    "requested_preset": "LAST_30_DAYS",
+    "start_date": "2026-12-18",
+    "end_date": "2026-12-19",
+    "reference_date": "2026-12-19"
+  },
+  "accounts": [
+    {
+      "customer_id": "8424308084",
+      "descriptive_name": "Conta Principal USD",
+      "currency_code": "USD",
+      "time_zone": "America/Sao_Paulo",
+      "account_status": "ENABLED",
+      "sync_ok": true,
+      "account_alerts": [],
+      "error": null
+    },
+    {
+      "customer_id": "8983053415",
+      "descriptive_name": "MetaIndex",
+      "currency_code": "BRL",
+      "time_zone": "America/New_York",
+      "account_status": "ENABLED",
+      "sync_ok": false,
+      "account_alerts": [],
+      "error": {
+        "code": "ADLOOP_TIMEOUT",
+        "message": "Timeout ao consultar métricas da conta via AdLoop",
+        "retryable": true
+      }
+    }
+  ],
+  "campaigns": [
+    {
+      "customer_id": "8424308084",
+      "campaign_id": "21456789012",
+      "campaign_name": "Campanha A",
+      "campaign_status": "ENABLED",
+      "primary_status": "ELIGIBLE",
+      "primary_status_reasons": [],
+      "bidding_strategy_type": "TARGET_CPA",
+      "target_cpa_amount": 225.0,
+      "daily_budget_amount": 315.5,
+      "currency_code": "USD",
+      "account_time_zone": "America/Sao_Paulo",
+      "has_recent_metrics": true,
+      "last_metric_date": "2026-12-19",
+      "ad_compliance": {
+        "total_ads": 1,
+        "approved_count": 1,
+        "approved_limited_count": 0,
+        "disapproved_count": 0,
+        "under_review_count": 0,
+        "issues": []
+      },
+      "search_terms_audit": {
+        "window_days": 7,
+        "pending_review_count": 14,
+        "pending_clicks": 22,
+        "pending_cost": 47.02,
+        "top_pending_terms": []
+      },
+      "daily_metrics": [
+        {
+          "date": "2026-12-18",
+          "impressions": 42,
+          "clicks": 6,
+          "cost": 21.8,
+          "conversions": 0,
+          "conversions_value": 0.0,
+          "checkout_conversions": null
+        },
+        {
+          "date": "2026-12-19",
+          "impressions": 49,
+          "clicks": 7,
+          "cost": 25.22,
+          "conversions": 0,
+          "conversions_value": 0.0,
+          "checkout_conversions": null
+        }
+      ],
+      "recent_changes": [
+        {
+          "event_id": "evt_20261219_001",
+          "changed_at": "2026-12-19T04:15:10Z",
+          "resource_type": "CAMPAIGN_BUDGET",
+          "operation": "UPDATE",
+          "changed_fields": ["amount_micros"],
+          "old_value": "290.50",
+          "new_value": "315.50",
+          "client_type": "GOOGLE_ADS_WEB_CLIENT"
+        }
+      ]
+    },
+    {
+      "customer_id": "8424308084",
+      "campaign_id": "21456789999",
+      "campaign_name": "Campanha Limitada",
+      "campaign_status": "ENABLED",
+      "primary_status": "LIMITED",
+      "primary_status_reasons": ["HAS_ADS_LIMITED_BY_POLICY"],
+      "currency_code": "USD",
+      "account_time_zone": "America/Sao_Paulo",
+      "ad_compliance": {
+        "total_ads": 1,
+        "approved_count": 0,
+        "approved_limited_count": 1,
+        "disapproved_count": 0,
+        "under_review_count": 0,
+        "issues": []
+      },
+      "search_terms_audit": {
+        "window_days": 7,
+        "pending_review_count": 0,
+        "pending_clicks": 0,
+        "pending_cost": 0.0,
+        "top_pending_terms": []
+      },
+      "daily_metrics": [],
+      "recent_changes": []
+    },
+    {
+      "customer_id": "8983053415",
+      "campaign_id": "30000000001",
+      "campaign_name": "Campanha Timeout",
+      "campaign_status": "ENABLED",
+      "primary_status": "ELIGIBLE",
+      "currency_code": "BRL",
+      "daily_metrics": [],
+      "recent_changes": []
+    }
+  ],
+  "errors": [
+    {
+      "scope": "account",
+      "customer_id": "8983053415",
+      "campaign_id": null,
+      "resource": "campaign",
+      "code": "ADLOOP_TIMEOUT",
+      "message": "Timeout ao consultar métricas da conta via AdLoop",
+      "occurred_at": "2026-12-19T09:00:38Z",
+      "retryable": true
+    }
+  ]
+}

@@ -11,6 +11,7 @@ import { urlCampanha } from "@/lib/afiliados/urls"
 
 export type ProdutoOperacao = {
   id: string
+  nomeCurto: string | null
   status: string
   comissaoValor: number | null
   budgetTesteAlocado: number | null
@@ -119,6 +120,7 @@ function ModalOperacao({
   onClose: () => void
   onSuccess: () => void
 }) {
+  const [nomeCurto, setNomeCurto] = useState(produto.nomeCurto ?? "")
   const [status, setStatus] = useState(produto.status)
   const [comissao, setComissao] = useState(produto.comissaoValor != null ? String(produto.comissaoValor) : "")
   const [budget, setBudget] = useState(produto.budgetTesteAlocado != null ? String(produto.budgetTesteAlocado) : "")
@@ -142,6 +144,7 @@ function ModalOperacao({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           status,
+          nomeCurto: nomeCurto.trim() || null,
           ...(numPreenchido(comissao) !== undefined ? { comissaoValor: numPreenchido(comissao) } : {}),
           ...(numPreenchido(budget) !== undefined ? { budgetTesteAlocado: numPreenchido(budget) } : {}),
           ...(numPreenchido(cpa) !== undefined ? { cpaAlvoBreakeven: numPreenchido(cpa) } : {}),
@@ -171,6 +174,9 @@ function ModalOperacao({
         </p>
         {error && <FormError>{error}</FormError>}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <Field label="Nome curto">
+            <Input value={nomeCurto} onChange={(e) => setNomeCurto(e.target.value)} placeholder="Ex: Pineal XT" />
+          </Field>
           <Field label="Status">
             <Select value={status} onChange={(e) => setStatus(e.target.value)}>
               {Object.entries(STATUS_PRODUTO_LABELS).map(([k, v]) => (

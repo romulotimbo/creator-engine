@@ -790,6 +790,8 @@ model ContaTrafego {
   metaGasto  Decimal?              @db.Decimal(12, 2)
   metaRoas   Decimal?              @db.Decimal(8, 2)
   googleAdsCustomerId String?      // identidade usada no casamento do envelope de ingestão (afiliados-ingestao)
+  currencyCode String?             // ISO da conta Ads (ex.: USD, BRL) — preenchido pela ingestão AdLoop
+  timeZone     String?             // fuso IANA da conta Ads (ex.: America/Sao_Paulo)
   createdAt  DateTime              @default(now())
   updatedAt  DateTime              @updatedAt
 
@@ -848,6 +850,7 @@ model ProdutoAfiliado {
   id               String               @id @default(cuid())
   slug             String               @unique
   nome             String
+  nomeCurto        String?              // nome limpo na UI; vazio → usa `nome`
   plataformaAfil   PlataformaAfiliado
   preco            Decimal?             @db.Decimal(10, 2)
   comissaoPercent  Decimal?             @db.Decimal(5, 2)
@@ -1065,6 +1068,7 @@ enum PapelContaAds {
 model OfertaDecisao {
   id                    String              @id @default(cuid())
   nome                  String              @unique
+  nomeCurto             String?             // nome limpo na UI; vazio → usa `nome`
   plataformas           String[]
   vertical              String?
   geoPrioritario        String?
@@ -1204,6 +1208,14 @@ model Campanha {
   contaTrafego          ContaTrafego?       @relation(fields: [contaTrafegoId], references: [id], onDelete: SetNull)
   nomeContaAds          String?
   nomeCampanhaGoogleAds String
+  googleAdsCampaignId   String?             // id estável do Google Ads; único por conta quando preenchido
+  adsCampaignStatus     String?             // campaign_status lido do Ads (somente leitura)
+  adsPrimaryStatus      String?             // primary_status (ELIGIBLE, LIMITED, …)
+  adsPrimaryStatusReasons String[]          @default([])
+  adsAdCompliance       Json?               // resumo ad_compliance; só gravado se ad_group_ad veio
+  adsSearchTermsAudit   Json?               // search_terms_audit; só gravado se search_term_view veio
+  adsBudgetObservado    Decimal?            @db.Decimal(10, 2)
+  adsTargetCpaObservado Decimal?            @db.Decimal(10, 2)
   geo                   String?
   estrategia            EstrategiaCampanha?
   papelConta            PapelContaAds       @default(PRINCIPAL)
@@ -1249,10 +1261,13 @@ model Campanha {
   ajustes     AjusteCampanha[]
   statusLogs  CampanhaStatusLog[]
   indices     IndiceCampanha[]
+  changeEvents AdsChangeEvent[]
 
+  @@unique([contaTrafegoId, googleAdsCampaignId])
   @@index([produtoId])
   @@index([campanhaOrigemId])
   @@index([produtoId, nomeCampanhaGoogleAds])
+  @@index([googleAdsCampaignId])
 }
 
 model CampanhaSnapshot {
@@ -1308,6 +1323,7 @@ enum TipoIngestao {
 enum StatusColeta {
   SUCESSO
   FALHA
+  PARCIAL
 }
 
 enum DimensaoSegmento {
@@ -1666,5 +1682,57 @@ model LeilaoKeywordTermo {
 
   @@unique([coletaId, keyword])
   @@index([coletaId])
+}
+
+// ─── INGESTÃO ADLOOP + PTAX (afiliados-painel-hoje-e-ingestao-adloop) ─────────
+
+/// Log de cada POST /ingestao/ads-snapshot. Chip Sync lê o último run.
+model AdsSyncRun {
+  id                   String   @id @default(cuid())
+  runId                String   @unique
+  capturedAt           DateTime
+  status               String   // success | partial_success | failure
+  resourcesCollected   String[]
+  syncDurationMs       Int?
+  contasOk             Int      @default(0)
+  contasFalha          Int      @default(0)
+  snapshotsUpsertados  Int      @default(0)
+  materializados       Int      @default(0)
+  naoReconciliados     Int      @default(0)
+  changesNovos         Int      @default(0)
+  contas               Json?
+  errors               Json?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+/// change_event do Google Ads — trava 24h no Painel. Dedup por eventId.
+model AdsChangeEvent {
+  id                   String    @id @default(cuid())
+  eventId              String    @unique
+  campanhaId           String?
+  campanha             Campanha? @relation(fields: [campanhaId], references: [id], onDelete: SetNull)
+  customerId           String
+  googleAdsCampaignId  String?
+  changedAt            DateTime
+  resourceType         String?
+  operation            String?
+  changedFields        String[]
+  oldValue             String?   @db.Text
+  newValue             String?   @db.Text
+  clientType           String?
+  createdAt            DateTime  @default(now())
+
+  @@index([campanhaId, changedAt])
+  @@index([customerId, googleAdsCampaignId])
+}
+
+/// PTAX de venda (BCB) por dia civil. Conversão BRL→USD só na leitura.
+model TaxaCambioPtax {
+  id         String   @id @default(cuid())
+  data       DateTime @unique @db.Date
+  ptaxVenda  Decimal  @db.Decimal(12, 6)
+  fonte      String   @default("BCB")
+  createdAt  DateTime @default(now())
 }
 

@@ -104,9 +104,12 @@ function makeFakeDb(opts: {
         id: "c1",
         status: opts.status,
         produtoId: "p1",
+        moeda: "USD",
         gastoTotalAcumulado: opts.gastoTotalAcumulado,
         roiReal: opts.roiReal,
-        produto: { comissaoValor: opts.comissaoValor },
+        produto: { comissaoValor: opts.comissaoValor, moeda: "USD" },
+        contaTrafego: { currencyCode: "USD" },
+        snapshots: [{ gasto: opts.gastoTotalAcumulado, dataSnapshot: new Date("2026-08-27T00:00:00Z") }],
       }),
       findMany: async () => [],
     },
@@ -195,9 +198,12 @@ describe("avaliarRegraReteste (trigger, pré-condição composta)", () => {
                 id: "c1",
                 status: "TESTANDO",
                 produtoId: "p1",
+                moeda: "USD",
                 gastoTotalAcumulado: 60, // teto (US$60) batido
                 roiReal: 0.05, // empatando
-                produto: { comissaoValor: 60 },
+                produto: { comissaoValor: 60, moeda: "USD" },
+                contaTrafego: { currencyCode: "USD" },
+                snapshots: [{ gasto: 60, dataSnapshot: new Date("2026-08-27T00:00:00Z") }],
                 campanhaOrigemId: null,
               }
             : null,

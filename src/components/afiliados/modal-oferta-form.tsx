@@ -12,6 +12,7 @@ import { NetworkReliabilityBadge } from "@/components/afiliados/network-reliabil
 export interface OfertaFormData {
   id?: string
   nome: string
+  nomeCurto?: string | null
   plataformas: string[]
   vertical?: string | null
   geoPrioritario?: string | null
@@ -96,6 +97,7 @@ export function ModalOfertaForm({
   const isEditing = !!initialData?.id
 
   const [nome, setNome] = useState(initialData?.nome || "")
+  const [nomeCurto, setNomeCurto] = useState(initialData?.nomeCurto || "")
   const [plataformasStr, setPlataformasStr] = useState((initialData?.plataformas || []).join(", "))
   const [vertical, setVertical] = useState(initialData?.vertical || "")
   const [geoPrioritario, setGeoPrioritario] = useState(initialData?.geoPrioritario || "")
@@ -193,6 +195,7 @@ export function ModalOfertaForm({
 
     const payload = {
       nome,
+      nomeCurto: nomeCurto.trim() || null,
       plataformas,
       vertical: vertical || null,
       geoPrioritario: geoPrioritario || null,
@@ -323,6 +326,16 @@ export function ModalOfertaForm({
                 value={nome}
                 onChange={(e) => setNome(e.target.value)}
                 placeholder="Ex: Purotyn GLP-1 Support"
+                style={inputStyle}
+              />
+            </div>
+            <div>
+              <label style={labelStyle}>Nome curto</label>
+              <input
+                type="text"
+                value={nomeCurto}
+                onChange={(e) => setNomeCurto(e.target.value)}
+                placeholder="Ex: Pineal XT"
                 style={inputStyle}
               />
             </div>

@@ -1,23 +1,24 @@
 import type { PrismaClient } from "@prisma/client"
 import { criarItemFilaComDedup } from "@/lib/afiliados/fila"
 import { decimalNum } from "@/lib/afiliados"
+import { criarConversorUsd, ehBrl } from "@/lib/afiliados/ptax"
 
 /**
  * Regras de teste inicial (ticket 07 — .scratch/afiliados-ciclo-oportunidade-escala).
  *
- * Teto de gasto: uniforme, 100% da comissão até US$100, fixo em US$100 acima
- * disso — matematicamente `min(comissão, 100)`. USD sem conversão de moeda
- * (`Campanha.moeda` não é lido aqui — pressuposto operacional: contas de
- * tráfego deste fluxo são faturadas em USD).
+ * Teto de gasto: 100% da comissão do produto, em USD. Valor em BRL converte
+ * pela PTAX de venda antes da comparação. Sem cotação, a regra não dispara
+ * tratando real como dólar.
  *
  * Gate de checkout: cresce por faixa e nunca reseta (herança cumulativa):
  * ≤US$40 → 0 · US$40–60 → ≥1 · US$60–80 → ≥2 · US$80–100 → ≥2 (herdado).
  * Ausência de checkout suficiente NÃO cria um segundo teto — é anexada como
  * evidência ao ItemFila do teto (nunca bloqueia o gasto até lá).
+ * `checkoutsCount` null continua 0 na regra.
  */
 
 export function tetoTesteUsd(comissaoValorUsd: number): number {
-  return Math.min(comissaoValorUsd, 100)
+  return comissaoValorUsd
 }
 
 export function checkoutsMinimosParaFaixa(comissaoValorUsd: number): number {
@@ -32,16 +33,8 @@ export type AvaliacaoRegraTeste = {
   checkoutsMinimos: number
   checkoutsSuficientes: boolean
   /**
-   * Alerta de faixa >US$100 (ticket 07, item 5): cruzar 50–60% do teto de
-   * US$100 gasto sem nenhum checkout dispara um item PRÓPRIO, mais cedo que
-   * o teto final — não é o mesmo gatilho, nem um segundo teto.
-   *
-   * Nota: `spec.md` (afiliados-regras-teste-escala) descreve esse alerta
-   * como "checkouts entre 50% e 60% do gate", o que é matematicamente
-   * inconsistente com um gate inteiro pequeno (ex. 55% de 2 checkouts).
-   * A fonte primária (ticket 07, resolução, item 5) é inequívoca: é o
-   * **gasto** cruzando 50–60% do teto de US$100 **sem** checkout — a
-   * implementação segue a fonte primária.
+   * Alerta de faixa alta: comissão em USD > 100, gasto ≥ 50% do teto
+   * (100% da comissão) e ainda sem checkout, sem o teto ter sido atingido.
    */
   alertaFaixaAlta: boolean
 }
@@ -70,23 +63,62 @@ export function avaliarRegraTeste(input: {
  * quando aplicável (job/trigger — chamado a cada novo CampanhaSnapshot ou
  * VendaAfiliado relevante). Não-op para campanhas fora de `TESTANDO`.
  */
+export async function valoresTesteEmUsd(
+  client: PrismaClient,
+  input: {
+    comissao: number
+    moedaComissao: string | null | undefined
+    snapshots: Array<{ gasto: number | { toString(): string } | null; dataSnapshot: Date }>
+    moedaGasto: string | null | undefined
+    agora?: Date
+  },
+): Promise<{ comissaoUsd: number; gastoUsd: number } | null> {
+  const conv = criarConversorUsd(client)
+  const agora = input.agora ?? new Date()
+  const comissaoUsd = await conv.converter(input.comissao, input.moedaComissao, agora)
+  if (comissaoUsd == null) return null
+  let gastoUsd = 0
+  for (const s of input.snapshots) {
+    const gasto = s.gasto != null ? decimalNum(s.gasto) : 0
+    const usd = await conv.converter(gasto, input.moedaGasto, s.dataSnapshot)
+    if (usd == null) return null
+    gastoUsd += usd
+  }
+  if (ehBrl(input.moedaGasto) && input.snapshots.length === 0) {
+    const usd = await conv.converter(0, input.moedaGasto, agora)
+    if (usd == null) return null
+  }
+  return { comissaoUsd, gastoUsd }
+}
+
 export async function avaliarRegraTesteCampanha(client: PrismaClient, campanhaId: string): Promise<void> {
   const campanha = await client.campanha.findUnique({
     where: { id: campanhaId },
     select: {
       id: true,
       status: true,
+      moeda: true,
       gastoTotalAcumulado: true,
-      produto: { select: { comissaoValor: true } },
-      snapshots: { orderBy: { dataSnapshot: "desc" }, take: 1, select: { checkoutsCount: true } },
+      produto: { select: { comissaoValor: true, moeda: true } },
+      contaTrafego: { select: { currencyCode: true } },
+      snapshots: { orderBy: { dataSnapshot: "desc" }, select: { checkoutsCount: true, gasto: true, dataSnapshot: true } },
     },
   })
   if (!campanha || campanha.status !== "TESTANDO") return
   if (campanha.produto.comissaoValor == null) return // sem comissão cadastrada, regra não tem base pra rodar
 
+  const moedaGasto = campanha.moeda ?? campanha.contaTrafego?.currencyCode ?? campanha.produto.moeda
+  const convertidos = await valoresTesteEmUsd(client, {
+    comissao: decimalNum(campanha.produto.comissaoValor),
+    moedaComissao: campanha.produto.moeda,
+    snapshots: campanha.snapshots,
+    moedaGasto,
+  })
+  if (!convertidos) return
+
   const avaliacao = avaliarRegraTeste({
-    comissaoValorUsd: decimalNum(campanha.produto.comissaoValor),
-    gastoAcumuladoUsd: campanha.gastoTotalAcumulado != null ? decimalNum(campanha.gastoTotalAcumulado) : 0,
+    comissaoValorUsd: convertidos.comissaoUsd,
+    gastoAcumuladoUsd: convertidos.gastoUsd,
     checkoutsCount: campanha.snapshots[0]?.checkoutsCount ?? 0,
   })
 

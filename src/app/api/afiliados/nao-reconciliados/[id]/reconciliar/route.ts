@@ -26,8 +26,16 @@ export async function POST(req: Request, { params }: Params) {
     if (!campanha) return NextResponse.json({ error: "Campanha não encontrada" }, { status: 404 })
 
     if (item.tipo === "CAMPANHA_DIARIO") {
-      const linha = linhaCampanhaDiarioSchema.parse(item.linhaBruta)
+      const bruta = item.linhaBruta as Record<string, unknown>
+      const linha = linhaCampanhaDiarioSchema.parse({
+        ...bruta,
+        dataSnapshot: bruta.dataSnapshot ?? bruta.date,
+      })
       await upsertCampanhaDiarioLinha(db, campanhaId, linha)
+      const adsId = typeof bruta.googleAdsCampaignId === "string" ? bruta.googleAdsCampaignId : null
+      if (adsId && !campanha.googleAdsCampaignId) {
+        await db.campanha.update({ where: { id: campanhaId }, data: { googleAdsCampaignId: adsId } })
+      }
     } else if (item.tipo === "SEGMENTO") {
       const linha = linhaSegmentoSchema.parse(item.linhaBruta)
       await upsertSegmentoLinha(db, campanhaId, linha)

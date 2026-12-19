@@ -25,6 +25,7 @@ type Item = {
   createdAt: string
   /** SOP recomendado para a regra deste item (afiliados-visao-gerencial) — recomendação, nunca bloqueio. */
   sop?: { titulo: string; href: string } | null
+  seloEdicao?: string | null
 }
 
 const PRIORIDADE_COR: Record<string, string> = {
@@ -43,6 +44,8 @@ export default function FilaClient({ itens, embutida = false }: { itens: Item[];
   const [motivo, setMotivo] = useState("")
   const [saving, setSaving] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [termosLimpos, setTermosLimpos] = useState(false)
+  const [pausaManual, setPausaManual] = useState(false)
 
   function abrirConfirmar(item: Item) {
     setConfirmando(item)
@@ -52,6 +55,8 @@ export default function FilaClient({ itens, embutida = false }: { itens: Item[];
     setValorAplicado("")
     setMotivo("")
     setError(null)
+    setTermosLimpos(false)
+    setPausaManual(false)
   }
 
   async function acao(item: Item, body: Record<string, unknown>) {
@@ -77,6 +82,10 @@ export default function FilaClient({ itens, embutida = false }: { itens: Item[];
   async function confirmarSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!confirmando) return
+    if (confirmando.regra === "teste.tetoComissao" && (!termosLimpos || !pausaManual)) {
+      setError("Marque os dois checks: termos limpos e ciência de que a pausa no Google Ads é manual.")
+      return
+    }
     await acao(confirmando, {
       acao: "confirmar",
       ...(comAjuste
@@ -93,7 +102,7 @@ export default function FilaClient({ itens, embutida = false }: { itens: Item[];
   if (itens.length === 0) {
     return (
       <EmptyState>
-        <p>Nenhum item aberto na fila. 🎉</p>
+        <p>Nenhuma decisão pendente hoje.</p>
       </EmptyState>
     )
   }
@@ -121,6 +130,9 @@ export default function FilaClient({ itens, embutida = false }: { itens: Item[];
                     <Link href={item.sop.href} className="ce-link-accent">SOP recomendado: {item.sop.titulo}</Link>
                   </p>
                 )}
+                {item.seloEdicao && (
+                  <p className="ce-painel-selo-edicao">{item.seloEdicao}</p>
+                )}
                 <Link
                   href={item.tipoAlvo === "CAMPANHA" ? `/afiliados/campanhas/${item.alvoId}` : "/afiliados/radar"}
                   className="ce-link-accent"
@@ -131,13 +143,13 @@ export default function FilaClient({ itens, embutida = false }: { itens: Item[];
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <Button variant="ghost" disabled={saving === item.id} onClick={() => acao(item, { acao: "adiar" })}>
-                  Adiar
+                  ADIAR
                 </Button>
                 <Button variant="ghost" disabled={saving === item.id} onClick={() => acao(item, { acao: "dispensar" })}>
-                  Dispensar
+                  DISPENSAR
                 </Button>
                 <Button disabled={saving === item.id} onClick={() => abrirConfirmar(item)}>
-                  Confirmar
+                  CONFIRMAR
                 </Button>
               </div>
             </div>
@@ -159,6 +171,19 @@ export default function FilaClient({ itens, embutida = false }: { itens: Item[];
           <form onSubmit={confirmarSubmit}>
             <ModalHeader title="Confirmar item de fila" onClose={() => setConfirmando(null)} />
             <p style={{ fontSize: 13, marginBottom: 12 }}>{confirmando.resumo}</p>
+
+            {confirmando.regra === "teste.tetoComissao" && (
+              <div className="ce-painel-teto-checks">
+                <label>
+                  <input type="checkbox" checked={termosLimpos} onChange={(e) => setTermosLimpos(e.target.checked)} />
+                  Termos limpos, não contaminados
+                </label>
+                <label>
+                  <input type="checkbox" checked={pausaManual} onChange={(e) => setPausaManual(e.target.checked)} />
+                  Ciência de que a pausa no Google Ads é manual
+                </label>
+              </div>
+            )}
 
             <Field label="">
               <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>

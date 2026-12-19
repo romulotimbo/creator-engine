@@ -71,6 +71,7 @@ export async function PUT(req: Request, { params }: Params) {
         data: {
           ...(body.slug !== undefined ? { slug: body.slug } : {}),
           ...(body.nome !== undefined ? { nome: body.nome } : {}),
+          ...(body.nomeCurto !== undefined ? { nomeCurto: body.nomeCurto?.trim() ? body.nomeCurto.trim() : null } : {}),
           ...(body.plataformaAfil !== undefined ? { plataformaAfil: body.plataformaAfil } : {}),
           ...(body.preco !== undefined ? { preco: body.preco } : {}),
           ...(body.comissaoPercent !== undefined ? { comissaoPercent: body.comissaoPercent } : {}),

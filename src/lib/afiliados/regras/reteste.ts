@@ -2,7 +2,7 @@ import type { PrismaClient } from "@prisma/client"
 import { decimalNum } from "@/lib/afiliados"
 import { criarItemFilaComDedup } from "@/lib/afiliados/fila"
 import { getLimiar } from "@/lib/afiliados/limiares"
-import { avaliarRegraTeste } from "./teste"
+import { avaliarRegraTeste, valoresTesteEmUsd } from "./teste"
 
 /**
  * Re-teste e fôlego financeiro (ticket 08 —
@@ -152,16 +152,30 @@ export async function avaliarRegraReteste(client: PrismaClient, campanhaId: stri
       id: true,
       status: true,
       produtoId: true,
+      moeda: true,
       gastoTotalAcumulado: true,
       roiReal: true,
-      produto: { select: { comissaoValor: true } },
+      produto: { select: { comissaoValor: true, moeda: true } },
+      contaTrafego: { select: { currencyCode: true } },
+      snapshots: { select: { gasto: true, dataSnapshot: true } },
     },
   })
   if (!campanha || campanha.status !== "TESTANDO") return
   if (campanha.produto.comissaoValor == null) return
 
-  const comissaoValorUsd = decimalNum(campanha.produto.comissaoValor)
-  const gastoAcumuladoUsd = campanha.gastoTotalAcumulado != null ? decimalNum(campanha.gastoTotalAcumulado) : 0
+  const moedaGasto = campanha.moeda ?? campanha.contaTrafego?.currencyCode ?? campanha.produto.moeda
+  const convertidos = await valoresTesteEmUsd(client, {
+    comissao: decimalNum(campanha.produto.comissaoValor),
+    moedaComissao: campanha.produto.moeda,
+    snapshots: campanha.snapshots.length
+      ? campanha.snapshots
+      : [{ gasto: campanha.gastoTotalAcumulado, dataSnapshot: new Date() }],
+    moedaGasto,
+  })
+  if (!convertidos) return
+
+  const comissaoValorUsd = convertidos.comissaoUsd
+  const gastoAcumuladoUsd = convertidos.gastoUsd
   const teto = avaliarRegraTeste({ comissaoValorUsd, gastoAcumuladoUsd, checkoutsCount: 0 })
   if (!teto.tetoAtingido) return
 

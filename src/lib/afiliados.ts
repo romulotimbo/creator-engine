@@ -202,6 +202,9 @@ export const contaTrafegoCreateSchema = z.object({
   observacoes: z.string().optional().nullable(),
   metaGasto: z.coerce.number().nonnegative().optional().nullable(),
   metaRoas: z.coerce.number().nonnegative().optional().nullable(),
+  currencyCode: z.string().max(8).optional().nullable(),
+  timeZone: z.string().max(64).optional().nullable(),
+  googleAdsCustomerId: z.string().max(32).optional().nullable(),
 })
 
 export const contaTrafegoUpdateSchema = contaTrafegoCreateSchema.partial().omit({ slug: true }).extend({
@@ -231,6 +234,10 @@ const optionalPlainText = z.preprocess(
 export const produtoAfiliadoSchema = z.object({
   slug: z.string().min(2).max(PRODUTO_SLUG_MAX),
   nome: z.string().min(1),
+  nomeCurto: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+    z.string().max(80).nullable().optional(),
+  ),
   plataformaAfil: plataformaAfil,
   preco: z.coerce.number().nonnegative().optional().nullable(),
   comissaoPercent: z.coerce.number().min(0).max(100).optional().nullable(),
@@ -354,6 +361,10 @@ export const vendaUpdateSchema = vendaAfiliadoSchema.partial().omit({ contaTrafe
 
 export const ofertaDecisaoSchema = z.object({
   nome: z.string().min(1, "Nome da oferta é obrigatório"),
+  nomeCurto: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+    z.string().max(80).nullable().optional(),
+  ),
   plataformas: z.array(z.string()).default([]),
   vertical: z.string().optional().nullable(),
   geoPrioritario: z.string().optional().nullable(),

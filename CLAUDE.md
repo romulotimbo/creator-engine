@@ -300,7 +300,7 @@ Creator Engine
 ├── Dashboard Global        /               IMPLEMENTADO
 ├── Personas (PersonaForge) /personas       IMPLEMENTADO
 ├── Afiliados               /afiliados      IMPLEMENTADO (3 abas)
-│   ├── Painel              /afiliados                 (retorno, ofertas ativas + Fila, novas, rotinas, saúde)
+│   ├── Painel · Hoje       /afiliados                 (saúde, placar USD, fila do dia, ativas, radar)
 │   │                       /afiliados/fila, /nao-reconciliados ("ver tudo" a partir do Painel)
 │   ├── Ofertas             /afiliados/ofertas         (Novas | Ativas | Paradas; ficha /ofertas/[id])
 │   │                       /afiliados/radar, /produtos, /campanhas (seguem por URL)
@@ -343,6 +343,16 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   `(googleAdsCustomerId, nomeCampanhaGoogleAds)` vira `CampanhaNaoReconciliada` — sem
   auto-criar `Campanha`. Token dedicado `AFILIADOS_INGEST_TOKEN` (header `X-Ingest-Token`),
   distinto de `N8N_PUBLISH_TOKEN`.
+- **Ingestão AdLoop:** `POST /api/afiliados/ingestao/ads-snapshot`, mesmo token
+  `AFILIADOS_INGEST_TOKEN` / header `X-Ingest-Token`, contrato `schema_version: "1.0.0"`.
+  Casa campanha por `googleAdsCampaignId` e depois pelo nome; nunca auto-cria. Grava gasto
+  na moeda original; o Painel e o teto convertem BRL→USD pela PTAX de venda (BCB) na leitura.
+  Sem cotação, o trecho em BRL fica de fora do total e a Saúde avisa. Job n8n diário manda
+  só D-1; backfill semanal reenvia a janela maior. `sync_ok: false` não materializa zero.
+  Recurso ausente em `resources_collected` degrada para `Não coletado`. Chip Sync sai do
+  verde após `afiliados.syncAtrasoHoras` (26h), `partial_success` ou falha. SQL prod:
+  `prisma/sql/26-afiliados-painel-hoje-adloop.sql` (schema + expirar itens antigos de
+  `teste.tetoComissao` / `teste.alertaFaixaAlta`). Teto de teste = 100% da comissão em USD.
 - **Bandeja de não-reconciliados:** UI `/afiliados/nao-reconciliados` (pendentes:
   `resolvidoEm` nulo). Vincular (`POST /api/afiliados/nao-reconciliados/[id]/reconciliar`)
   processa a linha bruta como se tivesse casado (`CAMPANHA_DIARIO`/`SEGMENTO`) e marca
@@ -359,8 +369,8 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   antes do merge na `main`.
 - **Limiares de decisão:** `LimiarGlobal` (chave+JSON global) com override em
   `ProdutoAfiliado.limiaresOverride` — chaves documentadas em `src/lib/afiliados/limiares.ts`.
-- **Fila de decisão:** `ItemFila` (`src/lib/afiliados/fila.ts`). Tela `/afiliados/fila` é a
-  única com ações. Estados `ABERTO`/`ADIADO`/`APLICADO`/`DISPENSADO`/`EXPIRADO`; dedup por
+- **Fila de decisão:** `ItemFila` (`src/lib/afiliados/fila.ts`). Tela `/afiliados/fila` e a
+  Fila de Decisão do Dia no Painel têm ações. Estados `ABERTO`/`ADIADO`/`APLICADO`/`DISPENSADO`/`EXPIRADO`; dedup por
   `(regra, tipoAlvo, alvoId)` enquanto não-terminal; prioridade vem da regra, nunca da fila.
   Operador: **confirmar** (→ `APLICADO`; opcionalmente cria `AjusteCampanha` origem `FILA`;
   se `regra=escala.gatilho` promove `TESTANDO`→`ESCALANDO`), **adiar**, **dispensar**.
@@ -391,9 +401,12 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
 - **Navegação em 3 abas:** Painel | Ofertas | Configuração. Telas antigas (Radar, Catálogo,
   Fila, Não-reconciliados, ficha de campanha) continuam por URL. A lista de contas saiu de
   `/afiliados` para `/afiliados/configuracao`.
-- **Painel** (`src/lib/afiliados/painel.ts`): ROI confirmado × projetado (projetado = APROVADA +
-  PENDENTE × taxa de aprovação da plataforma, 90d, fallback `afiliados.taxaAprovacaoPadrao`);
-  regras da Fila decidem só pelo confirmado.
+- **Painel · Hoje** (`src/lib/afiliados/painel.ts`): 5 seções — Saúde em chips, Placar USD
+  (Ontem / 7d / Mês; 30d/90d só análise), Fila do dia + Rotina Diária, Ofertas Ativas
+  (barra gasto÷comissão, checkouts, entrega, 7D, trava 24h), Radar retrátil. ROI confirmado ×
+  projetado (projetado = APROVADA + PENDENTE × taxa de aprovação da plataforma, 90d, fallback
+  `afiliados.taxaAprovacaoPadrao`); regras da Fila decidem só pelo confirmado. Totais em USD
+  via PTAX. `nomeCurto` editável na ficha.
 - **Oferta (UI)** = `OfertaDecisao` + `ProdutoAfiliado` + campanhas; fase derivada em
   `src/lib/afiliados/oferta-fase.ts` (nunca gravada). Lista em `src/lib/afiliados/ofertas.ts`.
 - **Cápsula da oferta** (change `afiliados-oferta-capsula`): `ofertas/[id]/layout.tsx` monta cabeçalho,
@@ -418,9 +431,13 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   gasto/impressões/cliques/conversões = 0; 409 se já há leitura do dia (nunca sobrescreve).
 - **SQL prod (rodar no VPS antes do merge na `main`, nesta ordem):**
   `prisma/sql/20-afiliados-visao-gerencial.sql` (schema), `prisma/sql/21-sops-afiliados.sql`
-  (reorganiza os 5 SOPs e cria 6–9 + rotinas em RASCUNHO; não toca SOP que já tem gatilho)
-  e `prisma/sql/23-sops-afiliados-boas-praticas.sql` (regrava o texto e a versão dos
-  doze SOPs de afiliados; conserva gatilho, status e execuções).
+  (reorganiza os 5 SOPs e cria 6–9 + rotinas em RASCUNHO; não toca SOP que já tem gatilho),
+  `prisma/sql/23-sops-afiliados-boas-praticas.sql` (regrava o texto e a versão dos
+  doze SOPs de afiliados; conserva gatilho, status e execuções) e
+  `prisma/sql/25-sops-afiliados-operacao.sql` (banco que já rodou o 23 antigo:
+  SOPs 3 e 6–12, versões 2.2.0 / 1.2.0; conserva gatilho, status e execuções) e
+  `prisma/sql/26-afiliados-painel-hoje-adloop.sql` (schema AdLoop/PTAX/`nomeCurto` +
+  expirar itens antigos de teto/faixa alta).
 - **Specs:** `openspec/specs/afiliados-painel`, `afiliados-ciclo-status`, `afiliados-ofertas-unidade`, `sops-gatilho`. Change arquivada em `openspec/changes/archive/2026-12-11-afiliados-visao-gerencial/`.
 
 ---

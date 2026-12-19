@@ -967,8 +967,167 @@ a.ce-painel-status-row:hover {
 
 .ce-painel-table tbody td { border-top: 1px solid var(--border); }
 
+.ce-painel-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.ce-painel-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 8.5rem;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  background: var(--card);
+  text-decoration: none;
+  color: var(--foreground);
+}
+
+.ce-painel-chip[data-tom="ok"] { border-color: color-mix(in oklch, var(--success) 45%, var(--border)); }
+.ce-painel-chip[data-tom="atencao"] { border-color: color-mix(in oklch, var(--warning) 55%, var(--border)); }
+.ce-painel-chip[data-tom="alerta"] { border-color: color-mix(in oklch, var(--danger) 55%, var(--border)); }
+.ce-painel-chip[data-tom="ausente"] { border-color: color-mix(in oklch, var(--warning) 40%, var(--border)); }
+.ce-painel-chip[data-ativo="true"] { outline: 1px solid var(--accent); }
+
+.ce-painel-chip-titulo {
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+}
+
+.ce-painel-chip-valor { font-size: var(--text-sm); font-weight: 700; }
+.ce-painel-chip[data-tom="ok"] .ce-painel-chip-valor { color: var(--success); }
+.ce-painel-chip[data-tom="atencao"] .ce-painel-chip-valor,
+.ce-painel-chip[data-tom="ausente"] .ce-painel-chip-valor { color: var(--warning); }
+.ce-painel-chip[data-tom="alerta"] .ce-painel-chip-valor { color: var(--danger); }
+
+.ce-painel-aviso {
+  margin-top: var(--space-sm);
+  font-size: var(--text-xs);
+  color: var(--warning);
+}
+
+.ce-painel-placar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+.ce-painel-placar > .ce-surface {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+}
+
+.ce-painel-duas-colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: start;
+}
+
+.ce-painel-teto { margin-top: var(--space-xs); }
+.ce-painel-teto-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+  margin-bottom: 4px;
+}
+
+.ce-painel-teto-trilho {
+  position: relative;
+  height: 8px;
+  background: var(--border);
+}
+
+.ce-painel-teto-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+.ce-painel-teto-marca {
+  position: absolute;
+  top: -2px;
+  width: 1px;
+  height: 12px;
+  background: var(--muted-foreground);
+}
+
+.ce-painel-campanha-ativa { margin-top: var(--space-sm); }
+
+.ce-painel-selo-edicao {
+  font-size: var(--text-xs);
+  color: var(--warning);
+  margin-bottom: 4px;
+}
+
+.ce-painel-teto-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.ce-painel-teto-checks label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ce-painel-rotina-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.ce-painel-rotina-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.ce-painel-badge-rotina {
+  font-size: var(--text-xs);
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  text-decoration: none;
+  color: var(--foreground);
+}
+
+.ce-painel-badge-rotina[data-ok="true"] { color: var(--success); border-color: color-mix(in oklch, var(--success) 40%, var(--border)); }
+.ce-painel-badge-rotina[data-ok="false"] { color: var(--warning); border-color: color-mix(in oklch, var(--warning) 45%, var(--border)); }
+
+.ce-painel-rotina-passos {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ce-painel-rotina-passos label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--text-sm);
+}
+
+.ce-painel-erro {
+  padding: var(--space-lg);
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+.ce-painel-erro p { color: var(--muted-foreground); margin: var(--space-sm) 0; }
+
 @media (max-width: 800px) {
-  .ce-painel-retorno { grid-template-columns: 1fr; }
+  .ce-painel-retorno,
+  .ce-painel-placar,
+  .ce-painel-duas-colunas { grid-template-columns: 1fr; }
 
   .ce-painel-oferta-metrics {
     margin-left: 0;

@@ -4,11 +4,10 @@ import { PLATAFORMA_AFILIADO_LABELS, STATUS_OPERACIONAL_LABELS } from "@/lib/afi
 import {
   carregarPainel,
   parsePeriodoPainel,
-  PERIODOS_PAINEL,
-  PERIODO_PAINEL_LABELS,
   DIAS_VENDA_PENDENTE_ANTIGA,
   type PeriodoPainel,
   type ResumoRetorno,
+  type PainelAfiliados,
 } from "@/lib/afiliados/painel"
 import { FASE_OFERTA_LABELS } from "@/lib/afiliados/oferta-fase"
 import { ROTINA_LABELS } from "@/lib/sops/gatilho"
@@ -16,17 +15,19 @@ import { PageHeader, Surface, Badge, EmptyState } from "@/components/ui/primitiv
 import { AfiliadosMainNav } from "@/components/afiliados/afiliados-main-nav"
 import { usd, pct, corRoi, dataPainel } from "@/components/afiliados/painel-format"
 import { SemAlteracaoBotao } from "@/components/afiliados/sem-alteracao-botao"
+import { RotinaDiariaChecklist } from "@/components/afiliados/rotina-diaria-checklist"
+import { urlCampanha } from "@/lib/afiliados/urls"
 import FilaClient from "./fila/FilaClient"
 
 export const dynamic = "force-dynamic"
 
-type SearchParams = Promise<{ periodo?: string }>
+type SearchParams = Promise<{ periodo?: string; detalhe?: string }>
 
-const PERIODO_CURTO: Record<PeriodoPainel, string> = {
-  "7d": "7 dias",
-  "30d": "30 dias",
-  mes: "Mês",
-  "90d": "90 dias",
+const DETALHES = ["nao-reconciliados", "divergencia", "sync", "sem-metrica", "vendas", "politicas"] as const
+type DetalheSaude = (typeof DETALHES)[number]
+
+function parseDetalhe(v: string | undefined): DetalheSaude | null {
+  return (DETALHES as readonly string[]).includes(v ?? "") ? (v as DetalheSaude) : null
 }
 
 function contagem(n: number, singular: string, plural: string) {
@@ -48,114 +49,172 @@ function Secao({ titulo, sub, children, acao }: { titulo: string; sub?: string; 
   )
 }
 
-function Roi({ r }: { r: ResumoRetorno }) {
+function Chip({
+  href,
+  tom,
+  titulo,
+  valor,
+  ativo,
+}: {
+  href: string
+  tom: "ok" | "atencao" | "alerta" | "ausente"
+  titulo: string
+  valor: string
+  ativo: boolean
+}) {
   return (
-    <div className="ce-painel-roi">
-      <div>
-        <p className="ce-painel-label">ROI confirmado</p>
-        <p className="font-mono ce-painel-roi-valor" style={{ color: corRoi(r.roiConfirmado) }}>{pct(r.roiConfirmado)}</p>
-      </div>
-      <div>
-        <p className="ce-painel-label">ROI projetado</p>
-        <p className="font-mono ce-painel-roi-valor" style={{ color: corRoi(r.roiProjetado) }}>{pct(r.roiProjetado)}</p>
-      </div>
-    </div>
+    <Link href={href} className="ce-painel-chip" data-tom={tom} data-ativo={ativo ? "true" : "false"}>
+      <span className="ce-painel-chip-titulo">{titulo}</span>
+      <span className="ce-painel-chip-valor font-mono">{valor}</span>
+    </Link>
   )
 }
 
-function CardRetorno({ titulo, r, destaque = false }: { titulo: string; r: ResumoRetorno; destaque?: boolean }) {
+function CardPlacar({
+  titulo,
+  r,
+  mostrarEscala,
+  taxas,
+  taxaPadrao,
+}: {
+  titulo: string
+  r: { total: ResumoRetorno; teste: ResumoRetorno; escala: ResumoRetorno; vendasSemCampanha: number }
+  mostrarEscala: boolean
+  taxas: PainelAfiliados["taxas"]
+  taxaPadrao: number
+}) {
+  const t = r.total
+  const listaTaxas = Object.entries(taxas)
   return (
-    <Surface className={destaque ? "ce-painel-card-destaque" : ""}>
+    <Surface className="ce-painel-card-destaque">
       <h3 className="font-display ce-painel-card-title">{titulo}</h3>
-      <Roi r={r} />
+      <div className="ce-painel-roi">
+        <div>
+          <p className="ce-painel-label">ROI confirmado</p>
+          <p className="font-mono ce-painel-roi-valor" style={{ color: corRoi(t.roiConfirmado) }}>{pct(t.roiConfirmado)}</p>
+        </div>
+        <div>
+          <p className="ce-painel-label">ROI projetado</p>
+          <p className="font-mono ce-painel-roi-valor" style={{ color: corRoi(t.roiProjetado) }}>{pct(t.roiProjetado)}</p>
+        </div>
+      </div>
       <dl className="ce-painel-ledger font-mono">
-        <div>
-          <dt>Gasto</dt>
-          <dd>{usd(r.gasto)}</dd>
-        </div>
-        <div>
-          <dt>Comissão aprovada ({r.vendasAprovadas})</dt>
-          <dd>{usd(r.comissaoAprovada)}</dd>
-        </div>
-        <div>
-          <dt>Comissão pendente ({r.vendasPendentes})</dt>
-          <dd>{usd(r.comissaoPendente)}</dd>
-        </div>
-        <div>
-          <dt>Comissão projetada</dt>
-          <dd>{usd(r.comissaoProjetada)}</dd>
-        </div>
+        <div><dt>Gasto</dt><dd>{usd(t.gasto)}</dd></div>
+        <div><dt>Comissão aprovada ({t.vendasAprovadas})</dt><dd>{usd(t.comissaoAprovada)}</dd></div>
+        <div><dt>Comissão pendente ({t.vendasPendentes})</dt><dd>{usd(t.comissaoPendente)}</dd></div>
+        <div><dt>Comissão estornada</dt><dd>{usd(t.comissaoEstornada)}</dd></div>
+        <div><dt>Comissão projetada</dt><dd>{usd(t.comissaoProjetada)}</dd></div>
+        <div><dt>Lucro líquido</dt><dd style={{ color: corRoi(t.lucro) }}>{usd(t.lucro)}</dd></div>
+        <div><dt>CPA real</dt><dd>{usd(t.cpaReal)}</dd></div>
       </dl>
+      {mostrarEscala && (
+        <p className="ce-painel-nota">
+          Em escala: gasto {usd(r.escala.gasto)} · aprovada {usd(r.escala.comissaoAprovada)} · ROI {pct(r.escala.roiConfirmado)}
+        </p>
+      )}
+      <p className="ce-painel-nota">
+        Taxa de aprovação (90 dias):{" "}
+        {listaTaxas.length === 0
+          ? `sem vendas resolvidas — usando padrão ${Math.round(taxaPadrao * 100)}%`
+          : listaTaxas
+              .map(
+                ([plat, tx]) =>
+                  `${PLATAFORMA_AFILIADO_LABELS[plat] ?? plat} ${Math.round(tx.taxa * 100)}% (${tx.origem === "historica" ? `histórica, n=${tx.amostra}` : `padrão, n=${tx.amostra}`})`,
+              )
+              .join(" · ")}
+      </p>
     </Surface>
   )
 }
 
-function Metrica({ rotulo, valor, cor }: { rotulo: string; valor: string; cor?: string }) {
-  return (
-    <div>
-      <p className="ce-painel-label">{rotulo}</p>
-      <p className="font-mono ce-painel-roi-valor" style={{ color: cor ?? "var(--foreground)" }}>{valor}</p>
-    </div>
-  )
-}
-
-function ItemSaude({ ok, titulo, detalhe, href }: { ok: boolean; titulo: string; detalhe?: React.ReactNode; href?: string }) {
-  const corpo = (
-    <>
-      <span className="font-mono ce-painel-status-mark">{ok ? "OK" : "ATENÇÃO"}</span>
-      <div>
-        <p>{titulo}</p>
-        {detalhe && <div className="ce-painel-status-detalhe">{detalhe}</div>}
-      </div>
-    </>
-  )
-  if (href && !ok) {
-    return (
-      <Link href={href} className="ce-painel-status-row" data-ok="false">
-        {corpo}
-      </Link>
-    )
+function BarraTeto({ gasto, teto }: { gasto: number | null; teto: number | null }) {
+  if (teto == null) {
+    return <p className="ce-painel-nota">Comissão ausente — a barra de teto não tem base.</p>
   }
+  if (gasto == null) {
+    return <p className="ce-painel-nota">Gasto em BRL sem PTAX — fora do teto em USD.</p>
+  }
+  const pctBarra = teto > 0 ? Math.min(100, (gasto / teto) * 100) : 0
   return (
-    <div className="ce-painel-status-row" data-ok={ok ? "true" : "false"}>
-      {corpo}
+    <div className="ce-painel-teto">
+      <div className="ce-painel-teto-meta font-mono">
+        <span>{usd(gasto)}</span>
+        <span>teto {usd(teto)}</span>
+      </div>
+      <div className="ce-painel-teto-trilho" role="meter" aria-valuemin={0} aria-valuemax={teto} aria-valuenow={gasto}>
+        <div className="ce-painel-teto-fill" style={{ width: `${pctBarra}%` }} />
+        <span className="ce-painel-teto-marca" style={{ left: "50%" }} title="50%" />
+        <span className="ce-painel-teto-marca" style={{ left: "60%" }} title="60%" />
+        <span className="ce-painel-teto-marca" style={{ left: "100%" }} title="100%" />
+      </div>
     </div>
   )
 }
 
 export default async function AfiliadosPainelPage({ searchParams }: { searchParams: SearchParams }) {
-  const periodo = parsePeriodoPainel((await searchParams).periodo)
-  const [painel, contas] = await Promise.all([
-    carregarPainel(db, { periodo }),
-    db.contaTrafego.findMany({ where: { status: "ATIVA" }, select: { slug: true } }),
-  ])
-  const { retorno, saude } = painel
+  const sp = await searchParams
+  const periodo = parsePeriodoPainel(sp.periodo)
+  const detalhe = parseDetalhe(sp.detalhe)
+
+  let painel: PainelAfiliados
+  let contas: Array<{ slug: string }>
+  try {
+    ;[painel, contas] = await Promise.all([
+      carregarPainel(db, { periodo }),
+      db.contaTrafego.findMany({ where: { status: "ATIVA" }, select: { slug: true } }),
+    ])
+  } catch {
+    return (
+      <div>
+        <PageHeader kicker="Afiliados" title="Painel · Hoje" />
+        <AfiliadosMainNav />
+        <div className="ce-painel-erro">
+          <h2 className="font-display">Não foi possível carregar o Painel</h2>
+          <p>Os números não foram carregados. Recarregue a página.</p>
+        </div>
+      </div>
+    )
+  }
+
+  const { saude } = painel
   const linkVenda = contas.length === 1 ? `/afiliados/${contas[0].slug}/vendas` : "/afiliados/configuracao"
-  const taxas = Object.entries(painel.taxas)
-  const revisoes =
-    painel.revisoesVencidas === 0
-      ? "Nenhuma revisão vencida no total."
-      : `${contagem(painel.revisoesVencidas, "revisão vencida", "revisões vencidas")} no total.`
+  const hrefDetalhe = (d: DetalheSaude) => `/afiliados?detalhe=${d}${periodo === "30d" || periodo === "90d" ? `&periodo=${periodo}` : ""}`
+
+  const tomSync: "ok" | "atencao" | "alerta" | "ausente" = !saude.sync.capturedAt
+    ? "ausente"
+    : saude.sync.atrasado || saude.sync.status === "failed"
+      ? "alerta"
+      : saude.sync.status === "partial_success" || !saude.sync.complianceColetado || !saude.sync.changeColetado
+        ? "atencao"
+        : "ok"
+
+  const tomPoliticas: "ok" | "atencao" | "ausente" = saude.politicasNaoColetado
+    ? "ausente"
+    : saude.politicas.length > 0
+      ? "atencao"
+      : "ok"
+
+  const rotinasBadge = painel.rotinas.filter((r) => r.rotina === "SEMANAL" || r.rotina === "MENSAL")
+  const analisePeriodos: PeriodoPainel[] = ["30d", "90d"]
 
   return (
     <div>
       <PageHeader
         kicker="Afiliados"
-        title="Painel"
-        description={`${PERIODO_PAINEL_LABELS[periodo]} · ${dataPainel(painel.inicio)} a ${dataPainel(painel.fim)}`}
+        title="Painel · Hoje"
+        description="Saúde, placar em USD, fila do dia e ofertas ativas."
         actions={
           <>
-            <nav aria-label="Período" style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-xs)" }}>
-              {PERIODOS_PAINEL.map((p) => (
+            <nav aria-label="Análise" style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-xs)" }}>
+              {analisePeriodos.map((p) => (
                 <Link
                   key={p}
                   href={`/afiliados?periodo=${p}`}
                   className="ce-nav-tab"
                   data-active={p === periodo}
                   aria-current={p === periodo ? "true" : undefined}
-                  title={PERIODO_PAINEL_LABELS[p]}
                 >
-                  {PERIODO_CURTO[p]}
+                  {p}
                 </Link>
               ))}
             </nav>
@@ -168,38 +227,235 @@ export default async function AfiliadosPainelPage({ searchParams }: { searchPara
 
       <AfiliadosMainNav />
 
-      <Secao
-        titulo="Retorno"
-        sub="Confirmado = só vendas aprovadas — é o que as regras da Fila usam. Projetado = aprovadas + pendentes × taxa de aprovação da plataforma (só leitura gerencial)."
-      >
-        <div className="ce-painel-retorno">
-          <CardRetorno titulo="Total" r={retorno.total} destaque />
-          <CardRetorno titulo="Em teste" r={retorno.teste} />
-          <CardRetorno titulo="Em escala" r={retorno.escala} />
+      <Secao titulo="Saúde dos dados & Compliance" sub="Chips no topo. Recurso não coletado não conta como OK.">
+        <div className="ce-painel-chips">
+          <Chip
+            href={hrefDetalhe("nao-reconciliados")}
+            tom={saude.naoReconciliados === 0 ? "ok" : "atencao"}
+            titulo="Não-reconciliados"
+            valor={String(saude.naoReconciliados)}
+            ativo={detalhe === "nao-reconciliados"}
+          />
+          <Chip
+            href={hrefDetalhe("divergencia")}
+            tom={saude.divergencias.length === 0 ? "ok" : "atencao"}
+            titulo="Divergência de gasto"
+            valor={String(saude.divergencias.length)}
+            ativo={detalhe === "divergencia"}
+          />
+          <Chip
+            href={hrefDetalhe("sync")}
+            tom={tomSync}
+            titulo="Sync n8n/AdLoop"
+            valor={
+              !saude.sync.capturedAt
+                ? "Não coletado"
+                : saude.sync.atrasado && saude.sync.status === "success"
+                  ? "Atrasado"
+                  : (saude.sync.status ?? "—")
+            }
+            ativo={detalhe === "sync"}
+          />
+          <Chip
+            href={hrefDetalhe("sem-metrica")}
+            tom={saude.snapshotsAtrasados.length === 0 ? "ok" : "atencao"}
+            titulo="Sem métrica"
+            valor={String(saude.snapshotsAtrasados.length)}
+            ativo={detalhe === "sem-metrica"}
+          />
+          <Chip
+            href={hrefDetalhe("vendas")}
+            tom={saude.vendasSemCampanha === 0 ? "ok" : "atencao"}
+            titulo="Vendas sem campanha"
+            valor={String(saude.vendasSemCampanha)}
+            ativo={detalhe === "vendas"}
+          />
+          <Chip
+            href={hrefDetalhe("politicas")}
+            tom={tomPoliticas}
+            titulo="Políticas Ads"
+            valor={saude.politicasNaoColetado ? "Não coletado" : String(saude.politicas.length)}
+            ativo={detalhe === "politicas"}
+          />
         </div>
-        <p className="ce-painel-nota">
-          Taxa de aprovação (90 dias):{" "}
-          {taxas.length === 0
-            ? `sem vendas resolvidas — usando padrão ${Math.round(painel.taxaPadrao * 100)}%`
-            : taxas
-                .map(
-                  ([plat, t]) =>
-                    `${PLATAFORMA_AFILIADO_LABELS[plat] ?? plat} ${Math.round(t.taxa * 100)}% (${t.origem === "historica" ? `histórica, n=${t.amostra}` : `padrão, n=${t.amostra}`})`,
-                )
-                .join(" · ")}
-          {taxas.length > 0 && ` · demais plataformas: padrão ${Math.round(painel.taxaPadrao * 100)}%`}
-        </p>
+        {painel.faltouPtax && (
+          <p className="ce-painel-aviso">PTAX indisponível: valores em BRL ficaram de fora dos totais em USD.</p>
+        )}
+        {detalhe && (
+          <Surface className="ce-painel-status" style={{ marginTop: "var(--space-md)" }}>
+            {detalhe === "nao-reconciliados" && (
+              <p>
+                {saude.naoReconciliados === 0
+                  ? "Nada a reconciliar."
+                  : `${contagem(saude.naoReconciliados, "linha não reconciliada", "linhas não reconciliadas")}. `}
+                {saude.naoReconciliados > 0 && (
+                  <Link href="/afiliados/nao-reconciliados" className="ce-link-accent">Abrir bandeja →</Link>
+                )}
+              </p>
+            )}
+            {detalhe === "divergencia" && (
+              saude.divergencias.length === 0 ? (
+                <p>Nenhum gasto em campanha pausada.</p>
+              ) : (
+                <ul>
+                  {saude.divergencias.map((d) => (
+                    <li key={d.campanhaId}>
+                      <Link href={`/afiliados/campanhas/${d.campanhaId}`} className="ce-link-accent">{d.nome}</Link>
+                      {" "}· {usd(d.gasto)}
+                    </li>
+                  ))}
+                </ul>
+              )
+            )}
+            {detalhe === "sync" && (
+              <div>
+                <p>
+                  Último sync: {saude.sync.capturedAt ? dataPainel(saude.sync.capturedAt) : "nunca"} · status{" "}
+                  {saude.sync.status ?? "Não coletado"}
+                </p>
+                <p className="ce-painel-nota">
+                  Recursos: {saude.sync.resourcesCollected.length ? saude.sync.resourcesCollected.join(", ") : "Não coletado"}
+                </p>
+                {!saude.sync.complianceColetado && <p className="ce-painel-nota">Compliance: Não coletado</p>}
+                {!saude.sync.changeColetado && <p className="ce-painel-nota">Change events: Não coletado</p>}
+                {!saude.sync.termosColetados && <p className="ce-painel-nota">Termos de pesquisa: Não coletado</p>}
+                {painel.faltouPtax && <p className="ce-painel-aviso">PTAX faltou na conversão BRL→USD.</p>}
+              </div>
+            )}
+            {detalhe === "sem-metrica" && (
+              saude.snapshotsAtrasados.length === 0 ? (
+                <p>Ingestão em dia.</p>
+              ) : (
+                <ul>
+                  {saude.snapshotsAtrasados.map((s) => (
+                    <li key={s.campanhaId} className="ce-painel-saude-linha">
+                      <span>
+                        <Link href={`/afiliados/campanhas/${s.campanhaId}`} className="ce-link-accent">{s.nome}</Link>
+                        {" "}· último:{" "}
+                        {s.ultimaAtividade
+                          ? `${dataPainel(s.ultimaAtividade)}${s.origemAtividade === "indice" ? " (índice)" : ""}`
+                          : "nunca"}
+                      </span>
+                      <SemAlteracaoBotao campanhaId={s.campanhaId} nome={s.nome} />
+                    </li>
+                  ))}
+                </ul>
+              )
+            )}
+            {detalhe === "vendas" && (
+              <div>
+                <p>
+                  {saude.vendasSemCampanha === 0
+                    ? "Todas as vendas do mês com campanha."
+                    : contagem(saude.vendasSemCampanha, "venda do mês sem campanha", "vendas do mês sem campanha")}
+                </p>
+                {saude.vendasPendentesAntigas > 0 && (
+                  <p className="ce-painel-nota">
+                    {contagem(
+                      saude.vendasPendentesAntigas,
+                      `venda pendente há ${DIAS_VENDA_PENDENTE_ANTIGA}+ dias`,
+                      `vendas pendentes há ${DIAS_VENDA_PENDENTE_ANTIGA}+ dias`,
+                    )}
+                    {" — "}
+                    <Link href={linkVenda} className="ce-link-accent">atualizar status</Link>
+                  </p>
+                )}
+              </div>
+            )}
+            {detalhe === "politicas" && (
+              saude.politicasNaoColetado ? (
+                <p>Não coletado — o último sync não trouxe o recurso de anúncios.</p>
+              ) : saude.politicas.length === 0 ? (
+                <p>Nenhuma reprovação ou limitação coletada.</p>
+              ) : (
+                <ul>
+                  {saude.politicas.map((p) => (
+                    <li key={p.campanhaId}>
+                      <Link href={`/afiliados/campanhas/${p.campanhaId}`} className="ce-link-accent">{p.nome}</Link>
+                      {" "}· {p.primaryStatus ?? "LIMITED"}
+                    </li>
+                  ))}
+                </ul>
+              )
+            )}
+          </Surface>
+        )}
       </Secao>
 
-      <Secao
-        titulo="Ofertas ativas"
-        sub="Ofertas em teste ou escala, com as decisões pendentes da Fila. Prioridade alta primeiro."
-        acao={
-          <Link href="/afiliados/fila" className="ce-link-accent">
-            Fila completa →
-          </Link>
-        }
-      >
+      <Secao titulo="Placar" sub="Totais em USD. BRL converte pela PTAX de venda do dia. 30d e 90d ficam para análise.">
+        <div className="ce-painel-placar">
+          {painel.placar.map((j) => (
+            <CardPlacar
+              key={j.janela}
+              titulo={j.janela === "ontem" ? "Ontem" : j.janela === "7d" ? "Últimos 7 dias" : "Mês atual"}
+              r={j.retorno}
+              mostrarEscala={j.mostrarEscala}
+              taxas={painel.taxas}
+              taxaPadrao={painel.taxaPadrao}
+            />
+          ))}
+        </div>
+        {painel.analise && (
+          <div style={{ marginTop: "var(--space-md)" }}>
+            <CardPlacar
+              titulo={`Análise · ${painel.analise.periodo}`}
+              r={painel.analise.retorno}
+              mostrarEscala={
+                painel.analise.retorno.escala.gasto > 0 ||
+                painel.analise.retorno.escala.comissaoAprovada > 0 ||
+                painel.analise.retorno.escala.comissaoPendente > 0
+              }
+              taxas={painel.taxas}
+              taxaPadrao={painel.taxaPadrao}
+            />
+          </div>
+        )}
+      </Secao>
+
+      <Secao titulo="Fila de Decisão do Dia" sub="Só itens abertos. SOP recomendado, nunca bloqueio além do checklist do teto.">
+        <div className="ce-painel-duas-colunas">
+          <div>
+            <FilaClient itens={painel.filaDoDia} />
+            <p className="ce-painel-nota">
+              <Link href="/afiliados/fila" className="ce-link-accent">Fila completa →</Link>
+            </p>
+          </div>
+          <Surface style={{ padding: "var(--space-md)" }}>
+            <div className="ce-painel-rotina-head">
+              <h3 className="font-display">Rotina Diária</h3>
+              <div className="ce-painel-rotina-badges">
+                {rotinasBadge.map((r) => (
+                  <Link
+                    key={r.sopId}
+                    href="/sops"
+                    className="ce-painel-badge-rotina"
+                    data-ok={r.vencida ? "false" : "true"}
+                  >
+                    {ROTINA_LABELS[r.rotina]}
+                  </Link>
+                ))}
+              </div>
+            </div>
+            {painel.rotinaDiaria ? (
+              <>
+                <p className="ce-painel-nota">{painel.rotinaDiaria.titulo}{painel.rotinaDiaria.vencida ? " · vencida" : ""}</p>
+                <RotinaDiariaChecklist
+                  sopId={painel.rotinaDiaria.sopId}
+                  passos={painel.rotinaDiaria.passos}
+                  execucaoId={painel.rotinaDiaria.execucaoId}
+                  passosConcluidos={painel.rotinaDiaria.passosConcluidos}
+                />
+              </>
+            ) : (
+              <EmptyState>
+                <p>Nenhuma rotina diária cadastrada.</p>
+              </EmptyState>
+            )}
+          </Surface>
+        </div>
+      </Secao>
+
+      <Secao titulo="Ofertas Ativas" sub="Teto = 100% da comissão em USD. Checkouts nulos aparecem como não coletado.">
         {painel.ofertasAtivas.length === 0 ? (
           <EmptyState>
             <p>Nenhuma oferta em teste ou escala.</p>
@@ -212,36 +468,44 @@ export default async function AfiliadosPainelPage({ searchParams }: { searchPara
                   <div className="ce-painel-oferta-id">
                     <div className="ce-painel-oferta-nome">
                       <h3>
-                        <Link href={`/afiliados/ofertas/${o.id}`} style={{ color: "var(--foreground)" }}>
+                        <Link href={`/afiliados/ofertas/${o.id}`} style={{ color: "var(--foreground)" }} title={o.nomeBruto}>
                           {o.nome}
                         </Link>
                       </h3>
                       <Badge variant={o.fase === "ESCALA" ? "default" : "secondary"}>{FASE_OFERTA_LABELS[o.fase]}</Badge>
-                      {o.itensFila.length > 0 && (
-                        <Badge variant="warning">{contagem(o.itensFila.length, "decisão", "decisões")}</Badge>
-                      )}
+                      {o.comissaoAlta && <Badge variant="warning">Comissão alta</Badge>}
                     </div>
-                    {o.campanhas.length > 0 && (
-                      <div className="ce-painel-campanhas">
-                        {o.campanhas.map((c) => (
-                          <Link key={c.id} href={`/afiliados/campanhas/${c.id}`}>
-                            {c.nome} · {STATUS_OPERACIONAL_LABELS[c.status]} · {usd(c.gastoPeriodo)}
-                          </Link>
-                        ))}
+                    {o.campanhas.map((c) => (
+                      <div key={c.id} className="ce-painel-campanha-ativa">
+                        <Link href={urlCampanha({ campanhaId: c.id, ofertaId: o.id })} className="ce-link-accent">
+                          {c.nome} · {STATUS_OPERACIONAL_LABELS[c.status] ?? c.status}
+                        </Link>
+                        <BarraTeto gasto={c.gastoAcumuladoUsd} teto={c.tetoUsd} />
+                        <p className="ce-painel-nota">
+                          Checkouts: {c.checkoutsCount == null ? "Não coletado" : c.checkoutsCount}
+                          {" · "}
+                          {c.statusEntrega}
+                          {c.selo7d ? " · 7D" : ""}
+                          {c.seloEdicao ? ` · ${c.seloEdicao}` : ""}
+                        </p>
                       </div>
-                    )}
+                    ))}
                   </div>
                   <div className="ce-painel-oferta-metrics">
-                    <Metrica rotulo="Gasto" valor={usd(o.retorno.gasto)} />
-                    <Metrica rotulo="ROI confirmado" valor={pct(o.retorno.roiConfirmado)} cor={corRoi(o.retorno.roiConfirmado)} />
-                    <Metrica rotulo="ROI projetado" valor={pct(o.retorno.roiProjetado)} cor={corRoi(o.retorno.roiProjetado)} />
+                    <div>
+                      <p className="ce-painel-label">Gasto (mês)</p>
+                      <p className="font-mono ce-painel-roi-valor">{usd(o.retorno.gasto)}</p>
+                    </div>
+                    <div>
+                      <p className="ce-painel-label">ROI confirmado</p>
+                      <p className="font-mono ce-painel-roi-valor" style={{ color: corRoi(o.retorno.roiConfirmado) }}>{pct(o.retorno.roiConfirmado)}</p>
+                    </div>
+                    <div>
+                      <p className="ce-painel-label">Comissão</p>
+                      <p className="font-mono ce-painel-roi-valor">{usd(o.comissaoUsd)}</p>
+                    </div>
                   </div>
                 </div>
-                {o.itensFila.length > 0 && (
-                  <div style={{ marginTop: "var(--space-sm)" }}>
-                    <FilaClient itens={o.itensFila} embutida />
-                  </div>
-                )}
               </Surface>
             ))}
           </div>
@@ -249,17 +513,32 @@ export default async function AfiliadosPainelPage({ searchParams }: { searchPara
       </Secao>
 
       <Secao
-        titulo="Novas ofertas"
-        sub={`Melhores do Garimpo/Análise por score; revisões vencidas primeiro. ${revisoes}`}
+        titulo="Radar de Oportunidades"
+        sub={
+          painel.revisoesVencidas === 0
+            ? "Garimpo, Análise e Aprovada."
+            : `${contagem(painel.revisoesVencidas, "revisão vencida", "revisões vencidas")} neste bloco.`
+        }
         acao={
           <Link href="/afiliados/ofertas?grupo=novas" className="ce-link-accent">
             Todas as novas ofertas →
           </Link>
         }
       >
-        {painel.novasOfertas.length === 0 ? (
+        {painel.carteiraCheia ? (
+          <Surface style={{ padding: "var(--space-md)" }}>
+            <p>
+              Carteira cheia ({painel.ofertasEmTeste}/{painel.limiteOfertasEmTeste})
+              {painel.revisoesVencidas > 0
+                ? ` · ${contagem(painel.revisoesVencidas, "revisão vencida", "revisões vencidas")}`
+                : ""}
+              {" · "}
+              <Link href="/afiliados/ofertas?grupo=novas" className="ce-link-accent">ver Ofertas</Link>
+            </p>
+          </Surface>
+        ) : painel.novasOfertas.length === 0 ? (
           <EmptyState>
-            <p>Nenhuma oferta no Garimpo ou em Análise.</p>
+            <p>Nenhuma oferta no Garimpo, Análise ou Aprovada.</p>
           </EmptyState>
         ) : (
           <Surface>
@@ -278,7 +557,7 @@ export default async function AfiliadosPainelPage({ searchParams }: { searchPara
                   {painel.novasOfertas.map((o) => (
                     <tr key={o.id}>
                       <td>
-                        <Link href={`/afiliados/ofertas/${o.id}`} className="ce-link-accent">
+                        <Link href={`/afiliados/ofertas/${o.id}`} className="ce-link-accent" title={o.nomeBruto}>
                           {o.nome}
                         </Link>
                       </td>
@@ -295,122 +574,6 @@ export default async function AfiliadosPainelPage({ searchParams }: { searchPara
             </div>
           </Surface>
         )}
-      </Secao>
-
-      {painel.rotinas.length > 0 && (
-        <Secao
-          titulo="Rotinas"
-          sub="SOPs de rotina (gatilho rotina:DIARIA/SEMANAL/MENSAL). Vencida = sem execução concluída no período corrente."
-          acao={
-            <Link href="/sops" className="ce-link-accent">
-              Executar em SOPs →
-            </Link>
-          }
-        >
-          <Surface className="ce-painel-status">
-            {painel.rotinas.map((r) => (
-              <ItemSaude
-                key={r.sopId}
-                ok={!r.vencida}
-                titulo={`${ROTINA_LABELS[r.rotina]} · ${r.titulo}`}
-                detalhe={`Última conclusão: ${r.ultimaConclusao ? dataPainel(r.ultimaConclusao) : "nunca"}`}
-                href="/sops"
-              />
-            ))}
-          </Surface>
-        </Secao>
-      )}
-
-      <Secao titulo="Saúde dos dados" sub="Se algo aqui estiver amarelo, os números acima podem estar errados.">
-        <Surface className="ce-painel-status">
-          <ItemSaude
-            ok={saude.divergencias.length === 0}
-            titulo={
-              saude.divergencias.length === 0
-                ? "Nenhum gasto em campanha pausada"
-                : contagem(saude.divergencias.length, "campanha pausada com gasto", "campanhas pausadas com gasto")
-            }
-            detalhe={
-              saude.divergencias.length > 0 ? (
-                <>
-                  Pausada aqui mas ainda gastando — confira no Google Ads:
-                  <ul>
-                    {saude.divergencias.map((d) => (
-                      <li key={d.campanhaId}>
-                        <Link href={`/afiliados/campanhas/${d.campanhaId}`} className="ce-link-accent">
-                          {d.nome}
-                        </Link>{" "}
-                        · {usd(d.gasto)}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : undefined
-            }
-          />
-          <ItemSaude
-            ok={saude.snapshotsAtrasados.length === 0}
-            titulo={
-              saude.snapshotsAtrasados.length === 0
-                ? "Ingestão em dia"
-                : contagem(saude.snapshotsAtrasados.length, "campanha no ar sem métrica há 2+ dias", "campanhas no ar sem métrica há 2+ dias")
-            }
-            detalhe={
-              saude.snapshotsAtrasados.length > 0 ? (
-                <ul>
-                  {saude.snapshotsAtrasados.map((s) => (
-                    <li key={s.campanhaId} className="ce-painel-saude-linha">
-                      <span>
-                        <Link href={`/afiliados/campanhas/${s.campanhaId}`} className="ce-link-accent">
-                          {s.nome}
-                        </Link>{" "}
-                        · último:{" "}
-                        {s.ultimaAtividade
-                          ? `${dataPainel(s.ultimaAtividade)}${s.origemAtividade === "indice" ? " (índice)" : ""}`
-                          : "nunca"}
-                      </span>
-                      <SemAlteracaoBotao campanhaId={s.campanhaId} nome={s.nome} />
-                    </li>
-                  ))}
-                </ul>
-              ) : undefined
-            }
-          />
-          <ItemSaude
-            ok={saude.naoReconciliados === 0}
-            titulo={
-              saude.naoReconciliados === 0
-                ? "Nada a reconciliar"
-                : contagem(saude.naoReconciliados, "linha não reconciliada", "linhas não reconciliadas")
-            }
-            detalhe={saude.naoReconciliados > 0 ? "Gasto que não casou com nenhuma campanha — fora do ROI até vincular." : undefined}
-            href="/afiliados/nao-reconciliados"
-          />
-          <ItemSaude
-            ok={saude.vendasPendentesAntigas === 0}
-            titulo={
-              saude.vendasPendentesAntigas === 0
-                ? "Sem venda pendente antiga"
-                : contagem(
-                    saude.vendasPendentesAntigas,
-                    `venda pendente há ${DIAS_VENDA_PENDENTE_ANTIGA}+ dias`,
-                    `vendas pendentes há ${DIAS_VENDA_PENDENTE_ANTIGA}+ dias`,
-                  )
-            }
-            detalhe={saude.vendasPendentesAntigas > 0 ? "Atualize o status (aprovada/cancelada) — distorce o ROI projetado." : undefined}
-            href={linkVenda}
-          />
-          <ItemSaude
-            ok={saude.vendasSemCampanha === 0}
-            titulo={
-              saude.vendasSemCampanha === 0
-                ? "Todas as vendas com campanha"
-                : contagem(saude.vendasSemCampanha, "venda do período sem campanha", "vendas do período sem campanha")
-            }
-            detalhe={saude.vendasSemCampanha > 0 ? "Subid ausente no postback: entra no total, mas não no ROI de teste/escala nem nas regras." : undefined}
-            href={linkVenda}
-          />
-        </Surface>
       </Secao>
     </div>
   )

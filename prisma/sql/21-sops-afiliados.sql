@@ -5,12 +5,15 @@
 --   psql -U romulo_db_user -d personal_db -f prisma/sql/21-sops-afiliados.sql
 --
 -- Banco novo: insere o catálogo revisado (change sops-afiliados-boas-praticas):
--- SOPs 1–5 na versão 2.1.0; 6–9 e as rotinas na 1.1.0, em RASCUNHO.
+-- SOPs 1, 2, 4 e 5 na versão 2.1.0; SOP 3 na 2.2.0; 6–9 e as rotinas na
+-- 1.2.0, em RASCUNHO.
 --
 -- Banco que JÁ tem gatilho nestes SOPs NÃO é regravado aqui. A revisão do
 -- texto, da versão e dos passos — sem mexer em gatilho, status nem em
 -- ExecucaoSop — está em prisma/sql/23-sops-afiliados-boas-praticas.sql.
--- Rodar o 23 depois deste arquivo.
+-- Banco que já rodou o 23 antigo (marcador sops-afiliados-boas-praticas) e
+-- ainda está em 2.1.0 / 1.1.0 nos SOPs 3 e 6–12 precisa do
+-- prisma/sql/25-sops-afiliados-operacao.sql.
 --
 -- Idempotente: um SOP que já tem gatilho é mantido. Cada criação ou
 -- reorganização de SOP sem gatilho registra uma linha em SopHistorico.
@@ -196,21 +199,21 @@ SELECT pg_temp.aplicar_sop(
   ARRAY['3. Criação da Landing Page e configuração'],
   '3. Criação da Landing Page e configuração', 'AFILIADOS',
   'Colocar a página do produto em produção conforme os parâmetros definidos (oferta Aprovada).',
-  'fase:APROVADA', '2.1.0',
-  'Catálogo sops-afiliados-boas-praticas na criação (2.1.0). Banco que já tem gatilho é atualizado pelo script 23.',
+  'fase:APROVADA', '2.2.0',
+  'Catálogo sops-afiliados-operacao-2026-12 na criação (2.2.0). Banco que já rodou o 23 é atualizado pelo script 25.',
   $j$[
     {
         "t": "Reunir assets do produto"
     },
     {
         "t": "Criar DNS na Hostinger",
-        "d": "Domínio genérico em inglês (nunca usar o nome da marca no domínio ou subdomínio). Colocar o nome do produto apenas no caminho da URL quando permitido.",
+        "d": "Domínio genérico em inglês (nunca usar o nome da marca no domínio ou subdomínio). Em Nutra, distribuir ofertas em domínios raiz independentes (evitar concentrar subdomínios sob o mesmo domínio raiz). Colocar o nome do produto apenas no caminho da URL quando permitido.",
         "f": "Hostinger",
         "c": "oferta.domainUsed"
     },
     {
         "t": "Criar landing page conforme parâmetros",
-        "d": "Layout fuga zero (sem menus ou links externos), Advertising Disclosure no topo, atenção ao copy e às regras (clonagem permitida apenas em Econ, nunca em Nutra). Botão de afiliado em cada dobra com rastreamento de SubID.",
+        "d": "Layout fuga zero (sem menus ou links externos), Advertising Disclosure no topo, páginas reais no rodapé (privacidade, termos e contato), atenção ao copy e às regras (clonagem permitida apenas em Econ, nunca em Nutra). Botão de afiliado em cada dobra com rastreamento de SubID, usando sempre o link Default Landing Page (nunca rotate) — de preferência via redirecionamento do próprio tracker para trocar o destino rapidamente caso a oferta pause.",
         "f": "Cursor",
         "c": "produto.linkLanding"
     },
@@ -308,8 +311,8 @@ SELECT pg_temp.aplicar_sop(
   ARRAY[]::TEXT[],
   '6. Reteste', 'AFILIADOS',
   'Oferta que já vendeu e parou, ou que empatou: decidir se testa mais uma comissão, reduz CPA ou desiste. Tempo não importa — custo × retorno importa.',
-  'regra:reteste', '1.1.0',
-  'Catálogo sops-afiliados-boas-praticas na criação (1.1.0). Banco que já tem gatilho é atualizado pelo script 23.',
+  'regra:reteste', '1.2.0',
+  'Catálogo sops-afiliados-operacao-2026-12 na criação (1.2.0). Banco que já rodou o 23 é atualizado pelo script 25.',
   $j$[
     {
         "t": "Confirmar que os cliques eram qualificados",
@@ -328,8 +331,8 @@ SELECT pg_temp.aplicar_sop(
         "d": "Teto de {{limiar:folego.tetoInicialUsd}} USD sem caixa formado; {{limiar:folego.tetoCaixaFormadoUsd}} USD com caixa formado."
     },
     {
-        "t": "Verificar link de afiliado e grupo de comissão",
-        "d": "Clicar no próprio link até o checkout; conferir na plataforma se a comissão não foi rebaixada (brand bidding)."
+        "t": "Verificar link de afiliado até o checkout e grupo de comissão",
+        "d": "Clicar no próprio botão da LP em aba anônima até a tela final de checkout. Confirmar que é o link Default Landing Page (nunca rotate), que preços/pacotes/garantia batem com a LP e anúncios, e validar afiliação/SubID quando a plataforma permitir (ex.: ClickBank → Link Tools/decode para checar nickname e vendedor). Conferir no painel se a comissão não foi rebaixada (grupos de comissão / brand bidding)."
     },
     {
         "t": "Aplicar e registrar o ajuste",
@@ -346,12 +349,12 @@ SELECT pg_temp.aplicar_sop(
   ARRAY[]::TEXT[],
   '7. Otimização por segmento', 'AFILIADOS',
   'Campanha com conversões: ajustar lance por país, dispositivo e público com base em custo por conversão — nunca em CPC isolado.',
-  'regra:escala.otimizacaoSegmento', '1.1.0',
-  'Catálogo sops-afiliados-boas-praticas na criação (1.1.0). Banco que já tem gatilho é atualizado pelo script 23.',
+  'regra:escala.otimizacaoSegmento', '1.2.0',
+  'Catálogo sops-afiliados-operacao-2026-12 na criação (1.2.0). Banco que já rodou o 23 é atualizado pelo script 25.',
   $j$[
     {
-        "t": "Análise de performance e termômetro de teste",
-        "d": "Métricas primárias (venda/lucro/ROI) primeiro; secundárias (CPC médio na planilha PET, CTR, impressões) só como bússola. Conferir se há pelo menos 1 checkout ao atingir ~50–60% da comissão e mínimo de {{limiar:segmento.volumeMinimoConversoes}} conversões por segmento antes de cortar fatias."
+        "t": "Análise de performance, taxa de avanço e termômetro de teste",
+        "d": "Métricas primárias (venda/lucro/ROI) primeiro; secundárias (CPC médio na planilha PET, CTR, impressões) só como bússola. Em teste, conferir se há pelo menos 1 checkout ao atingir ~50–60% da comissão (sinal indicativo fraco, não prova definitiva). Se não houver sinal de checkout, checar no tracker a taxa de avanço da LP (cliques em CTA / visitas únicas; referência saudável ≥ 40%) e evitar hiper-reagir a alertas de bots/cliques inválidos sem antes revisar os termos de pesquisa. Exigir mínimo de {{limiar:segmento.volumeMinimoConversoes}} conversões por segmento antes de cortar fatias."
     },
     {
         "t": "Análise de localização",
@@ -372,8 +375,8 @@ SELECT pg_temp.aplicar_sop(
   ARRAY[]::TEXT[],
   '8. Escalar campanha', 'AFILIADOS',
   'Campanha validada: subir orçamento/CPA de forma gradual. A régua é o mês inteiro, não o dia.',
-  'fase:ESCALA,regra:escala.gatilho,regra:escala.ajuste5a10,regra:escala.recuo', '1.1.0',
-  'Catálogo sops-afiliados-boas-praticas na criação (1.1.0). Banco que já tem gatilho é atualizado pelo script 23.',
+  'fase:ESCALA,regra:escala.gatilho,regra:escala.ajuste5a10,regra:escala.recuo', '1.2.0',
+  'Catálogo sops-afiliados-operacao-2026-12 na criação (1.2.0). Banco que já rodou o 23 é atualizado pelo script 25.',
   $j$[
     {
         "t": "Confirmar o gatilho de escala com vendas aprovadas",
@@ -388,8 +391,8 @@ SELECT pg_temp.aplicar_sop(
         "d": "Conferir que as vendas aprovadas estão subindo para o Google Ads (Configuração → Limiares: conversaoOffline.ativoPorFase)."
     },
     {
-        "t": "Adicionar recursos à campanha qualificada",
-        "d": "Sitelinks (?src=SL1, SL2… ou âncoras #), snippets estruturados, frases de destaque, imagens e logo. Recusar recomendações do Google que abrem a entrega (correspondência ampla, parceiros de pesquisa), mantendo a pontuação de otimização acima de ~55–60%."
+        "t": "Adicionar recursos à campanha qualificada (auditoria pré-re-crawl)",
+        "d": "Antes de inserir sitelinks ou novos recursos (que disparam re-crawl imediato do Google), confirmar que a oferta segue ativa, que os links de saída abrem a página correta e que as páginas do rodapé (privacidade, termos, contato) funcionam. Usar sitelinks com parâmetros ?src=SL1, SL2… (nunca âncoras #), sem a palavra \"official\" e sem o nome da marca quando proibida, além de snippets estruturados, frases de destaque, imagens e logo. Recusar recomendações do Google que abrem a entrega (correspondência ampla, parceiros de pesquisa), mantendo a pontuação de otimização acima de ~55–60%."
     },
     {
         "t": "Avaliar duplicação/separação de campanhas",
@@ -401,7 +404,7 @@ SELECT pg_temp.aplicar_sop(
     },
     {
         "t": "Registrar ajustes",
-        "d": "Todo ajuste de orçamento/CPA registrado na campanha (base da mensuração mensal)."
+        "d": "Todo ajuste de orçamento/CPA registrado na campanha (base da mensuração mensal). Evitar empilhar várias alterações no mesmo dia."
     }
 ]$j$::jsonb
 );
@@ -410,20 +413,20 @@ SELECT pg_temp.aplicar_sop(
   ARRAY[]::TEXT[],
   '9. Pausar / Encerrar oferta', 'AFILIADOS',
   'Teste estourou o teto sem venda ou o ROI mensal caiu abaixo do mínimo: tirar do ar com registro, sem perder o aprendizado.',
-  'regra:teste.tetoComissao,regra:escala.mensuracaoMensal,fase:PAUSADA', '1.1.0',
-  'Catálogo sops-afiliados-boas-praticas na criação (1.1.0). Banco que já tem gatilho é atualizado pelo script 23.',
+  'regra:teste.tetoComissao,regra:escala.mensuracaoMensal,fase:PAUSADA', '1.2.0',
+  'Catálogo sops-afiliados-operacao-2026-12 na criação (1.2.0). Banco que já rodou o 23 é atualizado pelo script 25.',
   $j$[
     {
         "t": "Confirmar o critério com dados",
-        "d": "Teste: gasto qualificado atingiu 100% do teto da comissão sem venda (ou passou de 60% sem nenhum checkout e sem perspectiva). Escala: ROI mensal abaixo de {{limiar:escala.roiMinimoMensal}} (fração)."
+        "d": "Teste: gasto qualificado atingiu 100% do teto da comissão sem venda (ou passou de 60% sem nenhum checkout e sem perspectiva). Escala: ROI mensal abaixo de {{limiar:escala.roiMinimoMensal}} (fração). Se a pausa vier de corte de comissão ou oferta pausada na plataforma, pular direto para o passo 3."
     },
     {
         "t": "Descartar teste contaminado",
         "d": "Se os cliques foram em termos errados, o teste não vale: corrigir negativos (dupla negativação) e retestar em vez de pausar."
     },
     {
-        "t": "Pausar no Google Ads",
-        "d": "Pausar campanhas (e grupos) no Ads. O Creator Engine não escreve no Google Ads — ação manual."
+        "t": "Pausar/excluir no Google Ads e limpar a hospedagem",
+        "d": "Se a oferta foi pausada na plataforma, pausar (ou excluir) a campanha no Google Ads ANTES de fazer qualquer edição em anúncios ou extensões — editar dispara re-crawl imediato e um link em fallback automático (ex.: cassino/SmartLink ou página em branco) pode bloquear o domínio inteiro. Em oferta encerrada definitivamente, remover também a página/rota da hospedagem. O Creator Engine não escreve no Google Ads — ação manual."
     },
     {
         "t": "Refletir o status no Creator Engine",
@@ -443,25 +446,29 @@ SELECT pg_temp.aplicar_sop(
 SELECT pg_temp.aplicar_sop(
   ARRAY[]::TEXT[],
   'Rotina diária do afiliado', 'AFILIADOS',
-  'Checklist curto do dia: dados confiáveis, vendas em dia e decisões abertas.',
-  'rotina:DIARIA', '1.1.0',
-  'Catálogo sops-afiliados-boas-praticas na criação (1.1.0). Banco que já tem gatilho é atualizado pelo script 23.',
+  'Checklist enxuto do dia (poucos minutos): proteger contra bloqueios e quebras graves, manter dados confiáveis e executar apenas o que realmente pede olho diário.',
+  'rotina:DIARIA', '1.2.0',
+  'Catálogo sops-afiliados-operacao-2026-12 na criação (1.2.0). Banco que já rodou o 23 é atualizado pelo script 25.',
   $j$[
     {
-        "t": "Zerar o bloco Saúde do Painel",
-        "d": "Não-reconciliados, divergência de gasto, snapshots atrasados, vendas sem campanha."
+        "t": "Conferir e-mails e notificações das plataformas (ANTES de editar no Ads)",
+        "d": "Checar avisos de pausa de oferta, mudança de regra contratual (brand bidding) ou entrada em grupo de comissão reduzida (o e-mail costuma parecer um e-mail de aprovação). Em caso de pausa ou corte, acionar o SOP 9 antes de mexer em anúncios ou extensões."
+    },
+    {
+        "t": "Zerar o bloco Saúde do Painel e checar status no Ads",
+        "d": "Não-reconciliados, divergência de gasto, snapshots atrasados, vendas sem campanha. Em paralelo, confirmar visualmente que contas/anúncios ativos seguem Qualificados, sem alerta de verificação de anunciante e sem pendência de pagamento."
     },
     {
         "t": "Lançar e atualizar vendas",
         "d": "Novas vendas e mudanças de status (pendente → aprovada/cancelada/estornada)."
     },
     {
-        "t": "Termos de pesquisa das campanhas rodando (Dupla Negativação)",
-        "d": "Conferir buscas reais, validar termos estranhos no Google Imagens/Search From e negativar na aba Termos de pesquisa + manualmente como radical/palavra isolada em Palavras-chave negativas (nunca negativar o nome do produto). Em campanhas de Review, manter dúvidas legítimas (works, scam, ingredients); em Maximizar Cliques, negativar curiosos."
+        "t": "Termos de pesquisa das campanhas em teste (Dupla Negativação)",
+        "d": "Obrigatório diariamente nos primeiros 7 dias de cada campanha nova (ou logo após alteração relevante/escala); campanhas antigas e estáveis podem seguir no ritmo semanal. Em campanhas No Brand Bidding, confirmar vazamento zero da marca/submarcas. Validar termos estranhos no Google Imagens/Usearchfrom e aplicar dupla negativação (na aba Termos de pesquisa + manualmente como radical/palavra isolada em Palavras-chave negativas, sem negativar o nome do produto). Em Review, manter dúvidas legítimas (works, scam, ingredients); em Maximizar Cliques, negativar curiosos. Se houve gasto em termo errado, marcar como teste contaminado."
     },
     {
-        "t": "Resolver a Fila de decisão",
-        "d": "Confirmar, adiar ou dispensar cada item; registrar os ajustes aplicados no Ads."
+        "t": "Conferência rápida da régua, Fila de decisão e roteamento",
+        "d": "Bater o olho em gasto vs. termômetro (~50–60%) / teto de corte (100% da comissão) nas campanhas em teste; em escala, olhar janela acumulada (não um dia isolado). Confirmar, adiar ou dispensar itens da Fila e registrar cada ajuste evitando empilhar várias edições no mesmo dia. Rotear saída única: sem impressões → SOP 5; vendeu e parou/empatou → SOP 6; volume de conversões → SOP 7/8; teto/pausa/corte → SOP 9."
     }
 ]$j$::jsonb
 );
@@ -469,9 +476,9 @@ SELECT pg_temp.aplicar_sop(
 SELECT pg_temp.aplicar_sop(
   ARRAY[]::TEXT[],
   'Rotina semanal do afiliado', 'AFILIADOS',
-  'Revisão da semana: pipeline de novas ofertas e qualidade das vendas.',
-  'rotina:SEMANAL', '1.1.0',
-  'Catálogo sops-afiliados-boas-praticas na criação (1.1.0). Banco que já tem gatilho é atualizado pelo script 23.',
+  'Revisão da semana: pipeline de novas ofertas, auditoria profunda das campanhas estáveis (links, LP, comissões e configurações do Ads) e qualidade das vendas.',
+  'rotina:SEMANAL', '1.2.0',
+  'Catálogo sops-afiliados-operacao-2026-12 na criação (1.2.0). Banco que já rodou o 23 é atualizado pelo script 25.',
   $j$[
     {
         "t": "Revisar o topo do Garimpo",
@@ -482,12 +489,16 @@ SELECT pg_temp.aplicar_sop(
         "d": "Termos de demanda com próxima revisão vencida (nextReviewAt)."
     },
     {
-        "t": "Conferir a taxa de aprovação por plataforma e links ativos",
-        "d": "Taxa usada no ROI projetado; queda forte pede investigação (estornos, comissão rebaixada). Clicar nos links de afiliado das campanhas ativas até o checkout e revisar congruência dos anúncios."
+        "t": "Auditoria de campanhas estáveis: LP, links, afiliação e comissões",
+        "d": "Para cada campanha rodando (antecipar na hora se houver cliques sem checkout ou queda brusca de vendas): abrir a LP e checar carregamento, layout, Advertising Disclosure e ausência de links de fuga; no tracker, olhar taxa de avanço (referência ≥ 40%), evitando poluir a métrica com cliques próprios repetidos e sem hiper-reagir a alertas de bots/cliques inválidos. Clicar no botão da LP em aba anônima até o checkout final: confirmar link Default Landing Page (nunca rotate), congruência de preços/pacotes/garantia com anúncios e LP (zero clickbait) e validar afiliação/SubID (ex.: ClickBank → decode). Checar taxa de aprovação por plataforma, afiliação ativa, regras de brand bidding e grupos de comissão (ex.: ClickBank → Configurações do fornecedor → Meu site → Grupos de comissão; lembrar que nem toda oferta aparece nessa lista)."
     },
     {
-        "t": "Locais, dispositivos e público das campanhas com venda",
-        "d": "Checklist de segmento (SOP 7) quando houver conversões suficientes."
+        "t": "Higiene de configurações e recomendações do Google Ads",
+        "d": "Confirmar que Rede de Display, Parceiros de Pesquisa, AI Max e Expansão de URL continuam desativados, correspondências intactas e orçamento/CPA dentro do planejado. Dispensar recomendações automáticas que abrem a entrega (correspondência ampla, parceiros) e conferir se eventos de conversão/postback seguem entrando normalmente."
+    },
+    {
+        "t": "Locais, dispositivos, público e tendência sob gatilho",
+        "d": "Aplicar SOP 7 nas campanhas com conversões suficientes. Consultar Google Trends / Planejador apenas nas campanhas que estagnaram ou tiveram queda brusca de entrega/demanda."
     }
 ]$j$::jsonb
 );
@@ -496,8 +507,8 @@ SELECT pg_temp.aplicar_sop(
   ARRAY[]::TEXT[],
   'Rotina mensal do afiliado', 'AFILIADOS',
   'Fechamento do mês: retorno confirmado e decisão de continuar ou recuar.',
-  'rotina:MENSAL', '1.1.0',
-  'Catálogo sops-afiliados-boas-praticas na criação (1.1.0). Banco que já tem gatilho é atualizado pelo script 23.',
+  'rotina:MENSAL', '1.2.0',
+  'Catálogo sops-afiliados-operacao-2026-12 na criação (1.2.0). Banco que já rodou o 23 é atualizado pelo script 25.',
   $j$[
     {
         "t": "Fechamento do mês",
@@ -512,8 +523,8 @@ SELECT pg_temp.aplicar_sop(
         "d": "Configuração → Limiares: ajustar com base no mês (taxa de aprovação, tetos de fôlego)."
     },
     {
-        "t": "Conferir grupos de comissão nas plataformas",
-        "d": "Comissão rebaixada sem aviso derruba o ROI."
+        "t": "Auditoria consolidada de grupos de comissão e limpeza de hospedagem",
+        "d": "Conferir em todas as plataformas se alguma comissão foi rebaixada sem aviso (grupos de comissão / brand bidding) e confirmar que não restaram páginas ou rotas de ofertas encerradas publicadas nos domínios ativos."
     }
 ]$j$::jsonb
 );
