@@ -1,4 +1,4 @@
-import type { PrismaClient, TipoIndiceCampanha } from "@prisma/client"
+import type { CorrespondenciaKeyword, PrismaClient, TipoIndiceCampanha } from "@prisma/client"
 import { decimalNum } from "@/lib/afiliados"
 import { correspondenciaKey, vigenteDeLinhas } from "./indices"
 import {
@@ -23,7 +23,7 @@ type IndiceExistente = {
   id: string
   tipo: TipoIndiceCampanha
   chave: string
-  correspondencia: string | null
+  correspondencia: CorrespondenciaKeyword | null
   correspondenciaKey: string
   validadoVisualmente: boolean
   negativado: boolean
@@ -103,7 +103,7 @@ async function criarIdentidade(
       campanhaId,
       tipo,
       chave,
-      correspondencia: correspondencia as IndiceExistente["correspondencia"],
+      correspondencia,
       correspondenciaKey: correspondenciaKey(correspondencia),
       validadoVisualmente: false,
       negativado: false,
