@@ -40,6 +40,7 @@ mesmo `.env` que já contém `POSTGRES_PASSWORD` (o ao lado da compose):
 # adicionar:
 AUTH_SECRET=<openssl rand -base64 32>
 ENCRYPTION_KEY=<openssl rand -hex 32>    # ⚠️ gere UMA vez e faça BACKUP (perder = credenciais irrecuperáveis)
+AFILIADOS_POSTBACK_TOKEN=<openssl rand -hex 32>  # postback MediaScalers; distinto de INGEST e OFFLINE
 ```
 
 ```bash
@@ -246,3 +247,5 @@ Garanta no compose: `NEXTAUTH_URL` e `AUTH_URL` = `https://romulohub.cloud/creat
 - [ ] admin semeado e senha trocada
 - [ ] Traefik: porta 3000, SEM StripPrefix, rede traefik-proxy
 - [ ] `/login` 200 e `/api/auth/csrf` sem 500
+- [ ] `AFILIADOS_POSTBACK_TOKEN` no `.env` da compose; router Traefik `creator-engine-afiliados-postback` sem Authelia em `PathPrefix(/creator-engine/api/afiliados/postback)`
+- [ ] Smoke do postback: GET sem `key` → 403; GET com `key` e payload sintético → 200; reenvio do mesmo `txid` → 200 sem segunda venda

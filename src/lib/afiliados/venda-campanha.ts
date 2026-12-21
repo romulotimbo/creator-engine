@@ -6,6 +6,10 @@ import type { PrismaClient } from "@prisma/client"
  * precedência; senão, casa `valorIdentificador` diretamente contra Campanha.id.
  * Nunca infere por produto+conta+janela de data — sem match, fica null até
  * atribuição manual.
+ *
+ * O postback MediaScalers NÃO usa este caminho: o gclid vai em
+ * `valorIdentificador` e a campanha casa por `googleAdsCampaignId`
+ * (`postback-mediascalers.ts:resolverCampanhaPorGoogleAdsId`).
  */
 export async function resolveCampanhaId(
   client: PrismaClient,

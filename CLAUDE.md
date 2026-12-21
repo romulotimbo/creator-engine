@@ -343,16 +343,39 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   `(googleAdsCustomerId, nomeCampanhaGoogleAds)` vira `CampanhaNaoReconciliada` — sem
   auto-criar `Campanha`. Token dedicado `AFILIADOS_INGEST_TOKEN` (header `X-Ingest-Token`),
   distinto de `N8N_PUBLISH_TOKEN`.
-- **Ingestão AdLoop:** `POST /api/afiliados/ingestao/ads-snapshot`, mesmo token
+- **Ingestão Google Ads (n8n → API):** `POST /api/afiliados/ingestao/ads-snapshot`, mesmo token
   `AFILIADOS_INGEST_TOKEN` / header `X-Ingest-Token`, contrato `schema_version: "1.0.0"`.
-  Casa campanha por `googleAdsCampaignId` e depois pelo nome; nunca auto-cria. Grava gasto
-  na moeda original; o Painel e o teto convertem BRL→USD pela PTAX de venda (BCB) na leitura.
-  Sem cotação, o trecho em BRL fica de fora do total e a Saúde avisa. Job n8n diário manda
-  só D-1; backfill semanal reenvia a janela maior. `sync_ok: false` não materializa zero.
+  O coletor é o n8n da VPS (`https://n8n.romulohub.cloud/`, v2.28.6) falando **direto** com a
+  Google Ads API (`googleAds:searchStream`, `GOOGLE_ADS_API_VERSION=v26`). Não usa AdLoop,
+  não usa o nó nativo Google Ads do n8n 2.28 (ainda aponta para a API v21, desligada) e não
+  faz `mutate`. `source.provider` = `google_ads_api`. A fonte interna do chip continua
+  `n8n_adloop` e o rótulo da UI ainda diz `Sync n8n/AdLoop`. Casa campanha por
+  `googleAdsCampaignId` e depois pelo nome; nunca auto-cria. Grava gasto na moeda original;
+  o Painel e o teto convertem BRL→USD pela PTAX de venda (BCB) na leitura. Sem cotação, o
+  trecho em BRL fica de fora do total e a Saúde avisa. Workflows: Collect+POST
+  `aCeAdsCollect26` (ativo), Daily D-1 `aCeAdsDaily2026` (cron `0 7 * * *`, timezone
+  `America/Sao_Paulo`, ativo), Weekly Backfill `aCeAdsWeekly26` (domingo `0 8 * * 0`,
+  janela D-7..D-1, ativo), Manual `aCeAdsManual26` (inativo). Daily e Weekly ainda não
+  tinham execução em 2026-12-20. `checkout_conversions` vem sempre `null` (não há ação de
+  checkout; Purchase/postback não entra nesse campo). `sync_ok: false` não materializa zero.
   Recurso ausente em `resources_collected` degrada para `Não coletado`. Chip Sync sai do
   verde após `afiliados.syncAtrasoHoras` (26h), `partial_success` ou falha. SQL prod:
   `prisma/sql/26-afiliados-painel-hoje-adloop.sql` (schema + expirar itens antigos de
   `teste.tetoComissao` / `teste.alertaFaixaAlta`). Teto de teste = 100% da comissão em USD.
+  Contas coletadas: `GOOGLE_ADS_CUSTOMER_IDS=8424308084,2543050570,8983053415`, MCC
+  `GOOGLE_ADS_LOGIN_CUSTOMER_ID=4678254098`. Cada `ContaTrafego` GOOGLE precisa de
+  `googleAdsCustomerId` preenchido, senão o snapshot não casa.
+  Primeira carga em produção: 2026-12-20 13:57 America/Sao_Paulo, workflow Manual, `run_id`
+  `2026-12-20T13:57:53-03:00_n8n_googleads_manual`, janela 2026-12-13..19, status `success`,
+  3 contas ok, 16 snapshots, 10 materializados, 0 não-reconciliados, 313 changes novos.
+  Quatro campanhas casaram por id (PinealXT, Hume Health, Hume Care, RetinaClear).
+  Contas GOOGLE sem `googleAdsCustomerId` (`allowpermanentother@gmail.com`,
+  `balestrinjulien`) são contingência ainda sem Google Ads vinculado.
+  Campanha pausada ou encerrada sem `googleAdsCampaignId` pode permanecer assim.
+  Advanced Amino: testes antigos `ENCERRADO` na Pawlax; reteste
+  `advanced-amino-clickbank-US,CA,AU,UK-122026` (`TESTANDO`) na `nutracheck`
+  (`8983053415`), produto associado às duas contas. O `googleAdsCampaignId` do
+  reteste entra na próxima coleta em que o Ads devolver métrica com esse nome.
 - **Bandeja de não-reconciliados:** UI `/afiliados/nao-reconciliados` (pendentes:
   `resolvidoEm` nulo). Vincular (`POST /api/afiliados/nao-reconciliados/[id]/reconciliar`)
   processa a linha bruta como se tivesse casado (`CAMPANHA_DIARIO`/`SEGMENTO`) e marca
@@ -384,9 +407,25 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   `AFILIADOS_OFFLINE_TOKEN`, header `X-Offline-Token`) — CSV pronto para
   `AdsApp.bulkUploads().newCsvUpload().forOfflineConversions()`; só venda `APROVADA` sobe,
   nunca checkout.
-- **Rotas M2M sem Authelia na borda:** `/api/afiliados/ingestao` e
-  `/api/afiliados/conversoes-offline/*` têm router Traefik próprio em
-  `docker-compose.prod.yml` (`creator-engine-afiliados-m2m`, mesmo padrão de
+- **Postback MediaScalers/Everflow:** `GET /api/afiliados/postback/mediascalers`
+  autenticado pelo query param `key` (`AFILIADOS_POSTBACK_TOKEN`), distinto dos
+  tokens de ingestão e de conversão offline. A Everflow dispara GET e não manda
+  header. Grava `VendaAfiliado` (`origem=WEBHOOK`, `status=APROVADA`,
+  `plataformaAfil=MEDIASCALERS`, `statusUploadAds=ENVIADA`) idempotente por
+  `txid`. Conta fixa `googleAdsCustomerId=2543050570`. `campaign` casa
+  `Campanha.googleAdsCampaignId`; sem casamento a venda entra sem campanha.
+  URL do segundo postback (Specific na oferta Katori, Conversion; o da landing
+  não muda):
+  `https://romulohub.cloud/creator-engine/api/afiliados/postback/mediascalers?gclid={sub1}&txid={transaction_id}&payout={payout_amount}&currency=USD&cta={sub2}&campaign={sub3}&key=TOKEN`
+  — usar `{payout_amount}`, nunca `{payout}`. Reenvio da venda de 20/12/2026
+  exige `data=2026-12-20T22:03:00Z`. Atribuição automática nas vendas futuras
+  depende do sufixo `campaignid={campaignid}` nas campanhas, do `script.js`
+  gravar o id em `sub3` e do macro `{sub3}` na URL; até lá a atribuição é manual.
+- **Rotas M2M sem Authelia na borda:** `/api/afiliados/ingestao`,
+  `/api/afiliados/conversoes-offline/*` e `/api/afiliados/postback/*` têm router
+  Traefik próprio em `docker-compose.prod.yml`
+  (`creator-engine-afiliados-ingestao`, `creator-engine-afiliados-offline` e
+  `creator-engine-afiliados-postback`, mesmo padrão de
   `creator-engine-publicacao`) — sem isso, Authelia intercepta a chamada antes
   de chegar no app e o token da aplicação nunca é avaliado. Qualquer endpoint
   M2M novo (chamado sem sessão de browser) precisa do mesmo tratamento.
@@ -436,7 +475,7 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   doze SOPs de afiliados; conserva gatilho, status e execuções) e
   `prisma/sql/25-sops-afiliados-operacao.sql` (banco que já rodou o 23 antigo:
   SOPs 3 e 6–12, versões 2.2.0 / 1.2.0; conserva gatilho, status e execuções) e
-  `prisma/sql/26-afiliados-painel-hoje-adloop.sql` (schema AdLoop/PTAX/`nomeCurto` +
+  `prisma/sql/26-afiliados-painel-hoje-adloop.sql` (schema snapshot Ads/PTAX/`nomeCurto` +
   expirar itens antigos de teto/faixa alta).
 - **Specs:** `openspec/specs/afiliados-painel`, `afiliados-ciclo-status`, `afiliados-ofertas-unidade`, `sops-gatilho`. Change arquivada em `openspec/changes/archive/2026-12-11-afiliados-visao-gerencial/`.
 
@@ -459,6 +498,7 @@ DATABASE_URL="postgresql://romulo_db_user:SENHA@postgres:5432/personal_db?schema
 NEXTAUTH_URL="https://romulohub.cloud/creator-engine"
 AUTH_SECRET="[gerar novo para produção]"
 ENCRYPTION_KEY="[gerar novo para produção — diferente do desenvolvimento]"
+AFILIADOS_POSTBACK_TOKEN="[gerar novo — distinto de INGEST e OFFLINE]"
 ```
 
 ---

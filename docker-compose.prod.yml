@@ -60,6 +60,7 @@ services:
       # Ingestão Afiliados (Ads Scripts/CSV/séries de demanda) + leitura do CSV de conversão offline
       AFILIADOS_INGEST_TOKEN: ${AFILIADOS_INGEST_TOKEN:-}
       AFILIADOS_OFFLINE_TOKEN: ${AFILIADOS_OFFLINE_TOKEN:-}
+      AFILIADOS_POSTBACK_TOKEN: ${AFILIADOS_POSTBACK_TOKEN:-}
     volumes:
       - estudio-data:/data/estudio
       - publicacao-data:/data/publicacao
@@ -94,10 +95,11 @@ services:
       - "traefik.http.routers.creator-engine-publicacao.service=creator-engine"
       - "traefik.http.routers.creator-engine-publicacao.priority=100"
       # Rotas de ingestão/leitura M2M do módulo Afiliados, autenticadas por token
-      # dedicado (app: AFILIADOS_INGEST_TOKEN / AFILIADOS_OFFLINE_TOKEN) — sem
-      # Authelia na borda (Ads Scripts não fazem login interativo). Um router
-      # por PathPrefix (mesmo padrão simples de creator-engine-publicacao —
-      # evita depender de operador `||` do parser de regras do Traefik).
+      # dedicado (app: AFILIADOS_INGEST_TOKEN / AFILIADOS_OFFLINE_TOKEN /
+      # AFILIADOS_POSTBACK_TOKEN) — sem Authelia na borda (Ads Scripts e a
+      # Everflow não fazem login interativo). Um router por PathPrefix (mesmo
+      # padrão simples de creator-engine-publicacao — evita depender de
+      # operador `||` do parser de regras do Traefik).
       - "traefik.http.routers.creator-engine-afiliados-ingestao.rule=Host(`romulohub.cloud`) && PathPrefix(`/creator-engine/api/afiliados/ingestao`)"
       - "traefik.http.routers.creator-engine-afiliados-ingestao.entrypoints=websecure"
       - "traefik.http.routers.creator-engine-afiliados-ingestao.tls.certresolver=letsencrypt"
@@ -108,6 +110,11 @@ services:
       - "traefik.http.routers.creator-engine-afiliados-offline.tls.certresolver=letsencrypt"
       - "traefik.http.routers.creator-engine-afiliados-offline.service=creator-engine"
       - "traefik.http.routers.creator-engine-afiliados-offline.priority=100"
+      - "traefik.http.routers.creator-engine-afiliados-postback.rule=Host(`romulohub.cloud`) && PathPrefix(`/creator-engine/api/afiliados/postback`)"
+      - "traefik.http.routers.creator-engine-afiliados-postback.entrypoints=websecure"
+      - "traefik.http.routers.creator-engine-afiliados-postback.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.creator-engine-afiliados-postback.service=creator-engine"
+      - "traefik.http.routers.creator-engine-afiliados-postback.priority=100"
       # Política de privacidade pública para a verificação OAuth do Google.
       # URL canônica: https://romulohub.cloud/privacidade (fora de /creator-engine,
       # sem Authelia — o revisor precisa ler o texto sem login). O Next só serve

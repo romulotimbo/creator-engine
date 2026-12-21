@@ -96,6 +96,11 @@ function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(ab, bb)
 }
 
+/** Comparação em tempo constante para tokens M2M (header ou query). */
+export function tokensIguais(a: string, b: string): boolean {
+  return safeEqual(a, b)
+}
+
 export function validateMidiaToken(provided: string | null, expected: string | null): boolean {
   if (!provided || !expected) return false
   return safeEqual(provided, expected)

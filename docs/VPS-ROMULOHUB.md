@@ -2,7 +2,7 @@
 
 Documento de referência da VPS de produção. Consolida dados reais (`docker ps`, redes Docker, probes HTTPS, workflows n8n) com a documentação dos repositórios.
 
-**Última atualização:** jul/2026  
+**Última atualização:** 20/dez/2026  
 **Host:** Hostinger VPS (`srv1312275`)  
 **IP:** `185.137.92.233`  
 **Domínio principal:** `romulohub.cloud`
@@ -153,6 +153,9 @@ AUTH_EMAIL_DOMAIN=romulohub.cloud   # opcional
 AUTHELIA_LOGOUT_URL=...           # opcional
 ESTUDIO_DATA_DIR=/data/estudio
 N8N_PUBLISH_TOKEN=...          # openssl rand -hex 32 — M2M n8n↔CE
+AFILIADOS_INGEST_TOKEN=...     # M2M ingestão Ads (header X-Ingest-Token)
+AFILIADOS_OFFLINE_TOKEN=...    # CSV de conversões offline
+AFILIADOS_POSTBACK_TOKEN=...   # postback MediaScalers/Everflow (query key)
 PUBLICACAO_DATA_DIR=/data/publicacao
 PUBLICACAO_MEDIA_BASE_URL=https://romulohub.cloud/creator-engine/api/publicacao/media
 ```
@@ -162,6 +165,9 @@ PUBLICACAO_MEDIA_BASE_URL=https://romulohub.cloud/creator-engine/api/publicacao/
 - Rota: `Host(romulohub.cloud) && PathPrefix(/creator-engine)`
 - Middleware: `authelia@docker` (forward auth — login/MFA centralizado)
 - **Rota pública (sem Authelia):** `PathPrefix(/creator-engine/api/publicacao)` — auth por `X-Publish-Token` (n8n) ou `?token=` (Zernio/mídia)
+- **Rota pública (sem Authelia):** `PathPrefix(/creator-engine/api/afiliados/ingestao)` — router `creator-engine-afiliados-ingestao`, auth por `X-Ingest-Token` (`AFILIADOS_INGEST_TOKEN`). Inclui `POST .../ingestao/ads-snapshot`.
+- **Rota pública (sem Authelia):** `PathPrefix(/creator-engine/api/afiliados/conversoes-offline)` — router `creator-engine-afiliados-offline`, auth por `X-Offline-Token` (`AFILIADOS_OFFLINE_TOKEN`).
+- **Rota pública (sem Authelia):** `PathPrefix(/creator-engine/api/afiliados/postback)` — router `creator-engine-afiliados-postback`, auth por query `key` (`AFILIADOS_POSTBACK_TOKEN`).
 - **Sem StripPrefix** (basePath do Next cuida do subpath)
 
 **Volumes Docker:**
@@ -228,24 +234,77 @@ CTA típico: link para `https://romulohub.cloud/creator-engine/login`
 - **Porta:** 5678
 - **Banco próprio:** `n8n-postgres` (pg16, host `:5433`)
 
-**Workflows ativos (jul/2026):**
+**Versão observada (20/dez/2026):** n8n `2.28.6`.
+
+**Workflows (20/dez/2026):**
 
 | Nome | ID | Status | Função |
 |---|---|---|---|
-| Instagram DM → Postgres | `nWY4havQuQJujcJX` | ✅ Ativo | Webhook Zernio → grava DMs em `instagram_dm_messages` |
-| Instagram DM → LLM Draft | `aDmLlmDraft2026x` | ✅ Ativo | Schedule 2 min → RAG + Groq → rascunho `pending_review` |
+| CE Ads Snapshot — Collect+POST | `aCeAdsCollect26` | ✅ Ativo | Subfluxo: GAQL v26 → JSON 1.0.0 → POST Creator Engine |
+| CE Ads Snapshot — Daily D-1 | `aCeAdsDaily2026` | ✅ Ativo | Cron 07:00 America/Sao_Paulo; chama Collect+POST |
+| CE Ads Snapshot — Weekly Backfill | `aCeAdsWeekly26` | ✅ Ativo | Domingo 08:00; janela D-7..D-1 |
+| CE Ads Snapshot — Manual | `aCeAdsManual26` | ⏸ Inativo | Disparo manual; primeira carga 2026-12-20 |
+| Creator Engine → Publicação Instagram | `aCePublicacaoIg26` | ⏸ Inativo | Fila CE → Zernio |
+| Instagram DM → Postgres | `nWY4havQuQJujcJX` | ⏸ Inativo | Webhook Zernio → grava DMs em `instagram_dm_messages` |
+| Instagram DM → LLM Draft | `aDmLlmDraft2026x` | ⏸ Inativo | Schedule 2 min → RAG + Groq → rascunho `pending_review` |
 | Instagram DM → Aprovar e Enviar | `aDmApprove2026xy` | ⏸ Inativo | Manual → envia resposta aprovada via API Zernio |
+| Instagram DM → Feedback Ingest Retry | `aDmFeedbackRetry26` | ⏸ Inativo | Retry de ingestão de feedback |
+| Instagram DM → Learning Weekly | `aDmLearningWeekly26` | ⏸ Inativo | Aprendizado semanal de DMs |
+| Noctua — flight cron | `VqU1DzrY15AVNcqK` | ✅ Ativo | Cron de voos |
+| Noctua — flight watchdog | `yF0Bs1anpxflWV5O` | ✅ Ativo | Watchdog de voos |
+| Noctua — morning briefing | `aaopCmQlgoax2aX7` | ✅ Ativo | Briefing matinal |
+| Noctua — source requests Telegram | `5zcPVVlhXUKxGFlX` | ✅ Ativo | Pedidos via Telegram |
+| Noctua — telegram briefing | `nctuaTgBrief26x` | ✅ Ativo | Briefing Telegram |
 
 **Integrações externas do n8n:**
 
 | Serviço | Uso |
 |---|---|
+| **Google Ads API** | Leitura GAQL (`searchStream` v26) para o snapshot de afiliados. OAuth escopo `adwords`. Sem AdLoop. |
+| **Creator Engine** | `POST /creator-engine/api/afiliados/ingestao/ads-snapshot` com `X-Ingest-Token` |
 | **Zernio** (`zernio.com`) | Ponte Instagram DM — webhook inbound + API outbound |
 | **Groq API** | LLM `llama-3.1-8b-instant` (rascunhos de resposta) |
 | **Google Gemini API** | Embeddings `gemini-embedding-001` (RAG) |
 | **Postgres principal** | Tabelas `instagram_dm_*`, `rag_persona_chunks`, `llm_*` |
 
-**Fluxo Instagram DM (@veesemfiltro):**
+**Fluxo Google Ads → Creator Engine:**
+
+```
+Cron 07:00 / domingo 08:00 / Manual   (timezone do workflow: America/Sao_Paulo)
+        → n8n "CE Ads Snapshot — Collect+POST"
+        → Google Ads API v26 (MCC 4678254098)
+           contas 8424308084, 2543050570, 8983053415
+        → POST https://romulohub.cloud/creator-engine/api/afiliados/ingestao/ads-snapshot
+        → creator_engine.AdsSyncRun + CampanhaSnapshot
+```
+
+OAuth do coletor: credencial n8n **Google Ads OAuth2 adwords** (escopo `adwords`).
+O JSON de postback com escopo Datamanager não serve para GAQL.
+Env no container n8n (só nomes): `AFILIADOS_INGEST_TOKEN`, `CE_AFILIADOS_ADS_SNAPSHOT_URL`,
+`GOOGLE_ADS_API_VERSION`, `GOOGLE_ADS_CUSTOMER_IDS`, `GOOGLE_ADS_LOGIN_CUSTOMER_ID`,
+`GOOGLE_ADS_DEVELOPER_TOKEN`. `GENERIC_TIMEZONE` da instância é `America/Fortaleza`;
+os crons de Ads usam o timezone do próprio workflow (`America/Sao_Paulo`).
+
+Primeira carga: 2026-12-20 13:57 America/Sao_Paulo, `run_id`
+`2026-12-20T13:57:53-03:00_n8n_googleads_manual`, status `success`, janela
+2026-12-13..19 (backfill manual de 7 dias fechados, não D-1), 3 contas ok,
+16 snapshots upsertados, 10 materializados, 0 não-reconciliados, 313 changes novos.
+`RegistroColeta` fonte `n8n_adloop` / `CAMPANHA_DIARIO` = `SUCESSO`.
+`checkout_conversions` = `null` nas 28 linhas da janela.
+Daily e Weekly estavam ativos e ainda sem execução nesse dia.
+A nota do Daily ainda pede para deixá-lo inativo até o Manual passar.
+
+Depois da carga: contas GOOGLE `allowpermanentother@gmail.com` e
+`balestrinjulien` ficam sem customer ID de propósito (contingência, Ads ainda
+não vinculado). Campanha `PAUSADO`/`ENCERRADO` sem `googleAdsCampaignId` pode
+ficar assim. Advanced Amino: campanhas antigas `ENCERRADO` na Pawlax; reteste
+`advanced-amino-clickbank-US,CA,AU,UK-122026` ligado à `nutracheck`
+(`8983053415`) em 2026-12-20, ainda sem id Ads até a próxima coleta com métrica.
+As duas Katori `TESTANDO` sem id (`Katori-mediascalers-us-uk-ca-au-dec-2026-LP1`,
+`Katori-mediascalers-worldwide-dec-2026-LP1`) não vieram no payload da primeira
+carga.
+
+**Fluxo Instagram DM (@veesemfiltro)** — workflows inativos em 20/dez/2026:
 
 ```
 Instagram → Zernio (webhook)
@@ -310,10 +369,15 @@ Manual → n8n "Aprovar e Enviar" (inativo)
 - `POSTGRES_PASSWORD`
 - `ENCRYPTION_KEY` (AES-256 para credenciais — **backup obrigatório**)
 - `N8N_PUBLISH_TOKEN` (publicação Instagram via n8n)
+- `AFILIADOS_INGEST_TOKEN` (snapshot Google Ads via n8n)
+- `AFILIADOS_OFFLINE_TOKEN` (CSV de conversões offline)
+- `AFILIADOS_POSTBACK_TOKEN` (postback MediaScalers/Everflow)
 
 **Secrets (n8n container):**
 
 - `GROQ_API_KEY`, `GEMINI_API_KEY`, `ZERNIO_API_KEY` (conforme workflows)
+- `AFILIADOS_INGEST_TOKEN`, `GOOGLE_ADS_DEVELOPER_TOKEN` (coleta Google Ads)
+- Credenciais n8n (não são env): **Google Ads OAuth2 adwords**, **CE AFILIADOS_INGEST_TOKEN**
 
 ---
 
@@ -409,7 +473,7 @@ Dois containers Postgres (`postgres` + `compose-postgres-1`) rodavam com o mesmo
 
 **Integrações futuras previstas (não implementadas):**
 
-- Creator Engine → n8n → Instagram (publicação automática de vídeos renderizados)
+- Creator Engine → n8n → Instagram: workflow `aCePublicacaoIg26` existe e está inativo
 - Landing fase 2 → chat RAG via schema `rag` ou Hermes
 
 ---
