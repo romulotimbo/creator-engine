@@ -359,7 +359,15 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   tinham execução em 2026-12-20. `checkout_conversions` vem sempre `null` (não há ação de
   checkout; Purchase/postback não entra nesse campo). `sync_ok: false` não materializa zero.
   Recurso ausente em `resources_collected` degrada para `Não coletado`. Chip Sync sai do
-  verde após `afiliados.syncAtrasoHoras` (26h), `partial_success` ou falha. SQL prod:
+  verde após `afiliados.syncAtrasoHoras` (26h), `partial_success` ou falha.
+  Índices da ficha (palavra-chave, dispositivo, local, público) entram no mesmo
+  snapshot 1.0.0 em blocos opcionais `keywords[]` / `devices[]` / `locations[]` /
+  `audiences[]`, com métricas vitalícias até `window.end_date`. Recursos:
+  `keyword_view`, `device`, `location_view`, `audience_view`, `gender_view`,
+  `age_range_view`, `income_range_view`, `parental_status_view`. Recurso ausente
+  não mexe naquele eixo; lista vazia marca vigentes `EXCLUIDO`. Deploy do app
+  antes de atualizar o `aCeAdsCollect26`: coletor antigo continua válido e os
+  índices ficam intactos. SQL prod:
   `prisma/sql/26-afiliados-painel-hoje-adloop.sql` (schema + expirar itens antigos de
   `teste.tetoComissao` / `teste.alertaFaixaAlta`). Teto de teste = 100% da comissão em USD.
   Contas coletadas: `GOOGLE_ADS_CUSTOMER_IDS=8424308084,2543050570,8983053415`, MCC

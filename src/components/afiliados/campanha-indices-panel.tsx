@@ -36,6 +36,11 @@ function num(v: number | null | undefined) {
   return v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })
 }
 
+function usd(v: number | null | undefined) {
+  if (v == null) return "—"
+  return v.toLocaleString("pt-BR", { style: "currency", currency: "USD" })
+}
+
 function pct(v: number | null | undefined) {
   if (v == null) return "sem dado"
   return `${v}%`
@@ -81,7 +86,10 @@ function payloadLinha(f: LinhaForm) {
 
 export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
   const [indices, setIndices] = useState<IndiceVigente[]>([])
+  const [googleAdsCampaignId, setGoogleAdsCampaignId] = useState<string | null | undefined>(undefined)
+  const [avisoCotacao, setAvisoCotacao] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const cadastroManual = googleAdsCampaignId === null
   const [busy, setBusy] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
   const [linhaForm, setLinhaForm] = useState<LinhaForm>(emptyLinha(null))
@@ -117,7 +125,10 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
   const load = useCallback(async () => {
     const res = await fetch(apiUrl(`/api/afiliados/campanhas/${campanhaId}/indices`))
     if (!res.ok) throw new Error("Falha ao carregar índices")
-    setIndices(await res.json())
+    const body = await res.json()
+    setIndices(Array.isArray(body) ? body : body.indices)
+    setGoogleAdsCampaignId(Array.isArray(body) ? null : (body.googleAdsCampaignId ?? null))
+    setAvisoCotacao(Array.isArray(body) ? null : (body.avisoCotacao ?? null))
   }, [campanhaId])
 
   useEffect(() => {
@@ -218,10 +229,18 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
   return (
     <Surface style={{ padding: "var(--space-md)", marginBottom: "var(--space-md)" }}>
       <h2 className="ce-ficha-section">Índices do experimento</h2>
-      <p className="ce-campanha-nota">Lance e status são registro no Creator Engine. Não escrevem no Google Ads.</p>
+      <p className="ce-campanha-nota">
+        Lance, status e métricas vêm do Google Ads (somente leitura). O Creator Engine não escreve no Ads.
+        Validado e negativado continuam julgamento manual.
+      </p>
       <p className="ce-campanha-nota" style={{ marginBottom: "var(--space-md)" }}>
         Métricas do índice = acumulado Ads desde o início da campanha, distintos do rollup por venda confirmada.
       </p>
+      {avisoCotacao && (
+        <p role="status" className="ce-campanha-nota" style={{ color: "var(--danger)", marginBottom: "var(--space-sm)" }}>
+          {avisoCotacao}
+        </p>
+      )}
       {error && <p role="alert" style={{ fontSize: "var(--text-sm)", color: "var(--danger)", marginBottom: "var(--space-sm)" }}>{error}</p>}
 
       <Bloco titulo="Palavras-chave" semTitulo={keywords.length > 0}>
@@ -263,12 +282,14 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
             linhaForm={linhaForm}
             setLinhaForm={setLinhaForm}
             onRegistrar={registrarLinha}
-            onExcluir={excluirPalavra}
+            onExcluir={cadastroManual ? excluirPalavra : undefined}
             busy={busy}
             showRoi={false}
+            cadastroManual={cadastroManual}
           />
           </details>
         )}
+        {cadastroManual && (
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -303,6 +324,7 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
           </Field>
           <Button type="submit" disabled={busy} aria-label="Adicionar palavra-chave">Adicionar</Button>
         </form>
+        )}
       </Bloco>
 
       <Bloco titulo="Dispositivos">
@@ -316,6 +338,7 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
           onRegistrar={registrarLinha}
           busy={busy}
           showRoi={false}
+          cadastroManual={cadastroManual}
         />
       </Bloco>
 
@@ -332,8 +355,10 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
             onRegistrar={registrarLinha}
             busy={busy}
             showRoi
+            cadastroManual={cadastroManual}
           />
         )}
+        {cadastroManual && (
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -350,6 +375,7 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
           </Field>
           <Button type="submit" disabled={busy} aria-label="Adicionar local">Adicionar</Button>
         </form>
+        )}
       </Bloco>
 
       <Bloco titulo="Públicos">
@@ -365,8 +391,10 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
             onRegistrar={registrarLinha}
             busy={busy}
             showRoi
+            cadastroManual={cadastroManual}
           />
         )}
+        {cadastroManual && (
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -383,6 +411,7 @@ export function CampanhaIndicesPanel({ campanhaId }: { campanhaId: string }) {
           </Field>
           <Button type="submit" disabled={busy} aria-label="Adicionar público">Adicionar</Button>
         </form>
+        )}
       </Bloco>
     </Surface>
   )
@@ -417,6 +446,7 @@ function Tabela({
   onExcluir,
   busy,
   showRoi,
+  cadastroManual,
 }: {
   indices: IndiceVigente[]
   extraHeader?: ReactNode
@@ -430,6 +460,7 @@ function Tabela({
   onExcluir?: (i: IndiceVigente) => void
   busy: boolean
   showRoi: boolean
+  cadastroManual: boolean
 }) {
   function nomeDe(i: IndiceVigente) {
     return label ? label(i) : i.chave
@@ -486,7 +517,7 @@ function Tabela({
               <th scope="col" data-num="true">Vendas em dólar</th>
               <th scope="col" data-num="true">Custo da conversão</th>
               {showRoi && <th scope="col" data-num="true">ROI</th>}
-              <th scope="col" data-num="true">Ação</th>
+              {cadastroManual && <th scope="col" data-num="true">Ação</th>}
             </tr>
           </thead>
           <tbody>
@@ -501,12 +532,13 @@ function Tabela({
                     {extraCell?.(i)}
                     <td>{status}</td>
                     <td data-num="true">{lance}</td>
-                    <td data-num="true">{celula(i.vigente?.cpc)}</td>
+                    <td data-num="true">{usd(i.vigente?.cpc)}</td>
                     <td data-num="true">{celula(i.vigente?.cliques)}</td>
                     <td data-num="true">{celula(i.vigente?.impressoes)}</td>
-                    <td data-num="true">{celula(i.vigente?.vendasConversao)}</td>
-                    <td data-num="true">{celula(i.vigente?.custoConversao)}</td>
+                    <td data-num="true">{usd(i.vigente?.vendasConversao)}</td>
+                    <td data-num="true">{usd(i.vigente?.custoConversao)}</td>
                     {showRoi && <td data-num="true">{celula(i.vigente?.roi)}</td>}
+                    {cadastroManual && (
                     <td data-num="true">
                       <span className="ce-tabela-acoes">
                         <button type="button" className="ce-indice-acao" aria-label={editId === i.id ? `Fechar registro de ${nome}` : `Registrar linha de ${nome}`} onClick={() => abrir(i)} disabled={busy}>
@@ -519,8 +551,9 @@ function Tabela({
                         )}
                       </span>
                     </td>
+                    )}
                   </tr>
-                  {editId === i.id && (
+                  {cadastroManual && editId === i.id && (
                     <tr data-editor="true">
                       <td colSpan={12}>{editor(i)}</td>
                     </tr>
@@ -543,6 +576,7 @@ function Tabela({
                 <div><dt>Status</dt><dd>{status}</dd></div>
                 <div><dt>Lance</dt><dd>{lance}</dd></div>
               </dl>
+              {cadastroManual && (
               <span style={{ display: "flex", gap: "var(--space-xs)", flexWrap: "wrap" }}>
                 <button type="button" className="ce-indice-acao" aria-label={editId === i.id ? `Fechar registro de ${nome}` : `Registrar linha de ${nome}`} onClick={() => abrir(i)} disabled={busy}>
                   {editId === i.id ? "Fechar" : "Registrar"}
@@ -553,7 +587,8 @@ function Tabela({
                   </button>
                 )}
               </span>
-              {editor(i)}
+              )}
+              {cadastroManual && editor(i)}
             </article>
           )
         })}

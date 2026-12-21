@@ -1,0 +1,128 @@
+{
+  "schema_version": "1.0.0",
+  "run_id": "2026-12-19T06:00:00-03:00_n8n_adloop_indices",
+  "source": {
+    "pipeline": "n8n_vpn",
+    "provider": "google_ads_api",
+    "ads_api_version": "v26",
+    "trigger": "scheduled_daily",
+    "captured_at": "2026-12-19T09:00:42Z",
+    "sync_duration_ms": 14820,
+    "status": "success",
+    "resources_collected": [
+      "campaign",
+      "keyword_view",
+      "device",
+      "location_view",
+      "audience_view",
+      "gender_view",
+      "age_range_view",
+      "income_range_view",
+      "parental_status_view"
+    ]
+  },
+  "window": {
+    "requested_preset": "YESTERDAY",
+    "start_date": "2026-12-18",
+    "end_date": "2026-12-18",
+    "reference_date": "2026-12-18"
+  },
+  "accounts": [
+    {
+      "customer_id": "8424308084",
+      "descriptive_name": "Conta Principal USD",
+      "currency_code": "USD",
+      "time_zone": "America/Sao_Paulo",
+      "account_status": "ENABLED",
+      "sync_ok": true,
+      "account_alerts": [],
+      "error": null
+    }
+  ],
+  "campaigns": [
+    {
+      "customer_id": "8424308084",
+      "campaign_id": "21456789012",
+      "campaign_name": "Campanha A",
+      "campaign_status": "ENABLED",
+      "currency_code": "USD",
+      "daily_metrics": [
+        {
+          "date": "2026-12-18",
+          "impressions": 42,
+          "clicks": 6,
+          "cost": 21.8,
+          "conversions": 0,
+          "conversions_value": 0.0,
+          "checkout_conversions": null
+        }
+      ],
+      "keywords": [
+        {
+          "text": "keto gummies",
+          "match_type": "EXACT",
+          "status": "ENABLED",
+          "bid_modifier": null,
+          "average_cpc": 1.2,
+          "clicks": 62,
+          "impressions": 800,
+          "conversions_value": 0,
+          "cost_per_conversion": null,
+          "negative": false
+        }
+      ],
+      "devices": [
+        {
+          "device": "MOBILE",
+          "status": "ENABLED",
+          "bid_modifier": 1.2,
+          "average_cpc": 0.9,
+          "clicks": 40,
+          "impressions": 500,
+          "conversions_value": 0,
+          "cost_per_conversion": null
+        }
+      ],
+      "locations": [
+        {
+          "name": "United States",
+          "status": "ENABLED",
+          "bid_modifier": 1.0,
+          "average_cpc": 1.1,
+          "clicks": 50,
+          "impressions": 700,
+          "conversions_value": 200,
+          "cost_per_conversion": 40,
+          "cost": 80
+        }
+      ],
+      "audiences": [
+        {
+          "family": "GENDER",
+          "name": "Masculino",
+          "status": "ENABLED",
+          "bid_modifier": null,
+          "average_cpc": 1.0,
+          "clicks": 30,
+          "impressions": 400,
+          "conversions_value": 100,
+          "cost_per_conversion": 50,
+          "cost": 50
+        },
+        {
+          "family": "AGE_RANGE",
+          "name": "45-54",
+          "status": "ENABLED",
+          "bid_modifier": null,
+          "average_cpc": 1.0,
+          "clicks": 20,
+          "impressions": 250,
+          "conversions_value": 80,
+          "cost_per_conversion": 40,
+          "cost": 40
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

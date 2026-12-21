@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import { parseAdloopSnapshot, eventIdDoChange } from "./ingestao-adloop"
 import fixture from "./fixtures/adloop-snapshot-1.0.0.json"
+import fixtureIndices from "./fixtures/adloop-snapshot-1.0.0-indices.json"
 
 describe("parseAdloopSnapshot", () => {
   it("aceita o contrato 1.0.0 da fixture", () => {
@@ -20,6 +21,30 @@ describe("parseAdloopSnapshot", () => {
   it("rejeita conta sem currency_code", () => {
     const accounts = fixture.accounts.map((a, i) => (i === 0 ? { ...a, currency_code: undefined } : a))
     const r = parseAdloopSnapshot({ ...fixture, accounts })
+    expect(r.ok).toBe(false)
+  })
+
+  it("aceita fixture com os quatro eixos", () => {
+    const r = parseAdloopSnapshot(fixtureIndices)
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.payload.campaigns[0].keywords?.[0].text).toBe("keto gummies")
+      expect(r.payload.campaigns[0].devices?.[0].device).toBe("MOBILE")
+      expect(r.payload.campaigns[0].locations?.[0].name).toBe("United States")
+      expect(r.payload.campaigns[0].audiences).toHaveLength(2)
+    }
+  })
+
+  it("keyword sem match_type falha", () => {
+    const campaigns = fixtureIndices.campaigns.map((c, i) =>
+      i === 0
+        ? {
+            ...c,
+            keywords: [{ ...c.keywords[0], match_type: undefined }],
+          }
+        : c,
+    )
+    const r = parseAdloopSnapshot({ ...fixtureIndices, campaigns })
     expect(r.ok).toBe(false)
   })
 })

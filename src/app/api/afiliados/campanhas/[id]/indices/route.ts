@@ -8,6 +8,9 @@ import {
   resolverMetricasLinha,
   serializeIndice,
 } from "@/lib/afiliados/indices"
+import { converterIndicesParaFicha } from "@/lib/afiliados/indices-ficha"
+import { ADLOOP_FONTE } from "@/lib/afiliados/ingestao-adloop"
+import { ehBrl, obterPtaxVenda } from "@/lib/afiliados/ptax"
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -16,7 +19,15 @@ export async function GET(_: Request, { params }: Params) {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   const { id: campanhaId } = await params
-  const campanha = await db.campanha.findUnique({ where: { id: campanhaId }, select: { id: true } })
+  const campanha = await db.campanha.findUnique({
+    where: { id: campanhaId },
+    select: {
+      id: true,
+      moeda: true,
+      googleAdsCampaignId: true,
+      contaTrafego: { select: { currencyCode: true } },
+    },
+  })
   if (!campanha) return NextResponse.json({ error: "Campanha não encontrada" }, { status: 404 })
 
   const indices = await db.indiceCampanha.findMany({
@@ -25,7 +36,25 @@ export async function GET(_: Request, { params }: Params) {
     orderBy: [{ tipo: "asc" }, { chave: "asc" }],
   })
 
-  return NextResponse.json(indices.map(serializeIndice))
+  const moeda = campanha.moeda ?? campanha.contaTrafego?.currencyCode ?? null
+  let ptax: number | null = null
+  if (ehBrl(moeda)) {
+    const coleta = await db.registroColeta.findUnique({
+      where: { fonte_tipo: { fonte: ADLOOP_FONTE, tipo: "CAMPANHA_DIARIO" } },
+      select: { ultimoPeriodoCoberto: true },
+    })
+    const periodo = coleta?.ultimoPeriodoCoberto as { reference?: string } | null
+    const dataRef = periodo?.reference ? new Date(`${periodo.reference}T00:00:00Z`) : new Date()
+    const cotacao = await obterPtaxVenda(db, dataRef)
+    ptax = cotacao?.ptaxVenda ?? null
+  }
+
+  const convertido = converterIndicesParaFicha(indices.map(serializeIndice), moeda, ptax)
+  return NextResponse.json({
+    indices: convertido.indices,
+    googleAdsCampaignId: campanha.googleAdsCampaignId,
+    avisoCotacao: convertido.avisoCotacao,
+  })
 }
 
 export async function POST(req: Request, { params }: Params) {

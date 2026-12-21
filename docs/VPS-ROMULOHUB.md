@@ -275,8 +275,16 @@ Cron 07:00 / domingo 08:00 / Manual   (timezone do workflow: America/Sao_Paulo)
         → Google Ads API v26 (MCC 4678254098)
            contas 8424308084, 2543050570, 8983053415
         → POST https://romulohub.cloud/creator-engine/api/afiliados/ingestao/ads-snapshot
-        → creator_engine.AdsSyncRun + CampanhaSnapshot
+        → creator_engine.AdsSyncRun + CampanhaSnapshot + IndiceCampanha (COLETA)
 ```
+
+Índices do experimento: o Collect+POST consulta `keyword_view`, dispositivo,
+`location_view`, audiências e demografias na janela vitalícia até D-1 e declara
+`keyword_view`, `device`, `location_view`, `audience_view`, `gender_view`,
+`age_range_view`, `income_range_view`, `parental_status_view` em
+`resources_collected`. `daily_metrics[]` continua no grão diário. Falha de um
+eixo omite o recurso e segue o snapshot da campanha. Ordem: deploy do app
+(blocos opcionais no 1.0.0) e só então atualizar `aCeAdsCollect26`.
 
 OAuth do coletor: credencial n8n **Google Ads OAuth2 adwords** (escopo `adwords`).
 O JSON de postback com escopo Datamanager não serve para GAQL.

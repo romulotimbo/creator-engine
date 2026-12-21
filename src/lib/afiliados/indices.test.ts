@@ -147,6 +147,22 @@ describe("alinharComparativo", () => {
     expect(keto?.celulas.A).toEqual({ ajusteLancePct: 10 })
     expect(keto?.celulas.B).toBeUndefined()
   })
+
+  it("alinha público pelo rótulo de família", () => {
+    const rows = alinharComparativo([
+      {
+        id: "A",
+        indices: [{ tipo: "PUBLICO", chave: "Gênero · Masculino", correspondencia: null, vigente: { ajusteLancePct: 0 } }],
+      },
+      {
+        id: "B",
+        indices: [{ tipo: "PUBLICO", chave: "Gênero · Masculino", correspondencia: null, vigente: { ajusteLancePct: 10 } }],
+      },
+    ])
+    const row = rows.find((r) => r.chave === "Gênero · Masculino")
+    expect(row?.celulas.A).toEqual({ ajusteLancePct: 0 })
+    expect(row?.celulas.B).toEqual({ ajusteLancePct: 10 })
+  })
 })
 
 describe("resumoPalavrasChave", () => {

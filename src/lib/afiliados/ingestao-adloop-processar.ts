@@ -10,6 +10,7 @@ import {
   type AdloopCampaign,
   type AdloopSnapshot,
 } from "./ingestao-adloop"
+import { espelharIndicesCampanha } from "./indices-coleta-processar"
 
 export type AdloopProcessamentoResumo = {
   ok: true
@@ -273,6 +274,14 @@ export async function processarAdloopSnapshot(
           campanhasTocadas.add(casada.id)
         }
       }
+
+      await espelharIndicesCampanha(
+        client,
+        casada.id,
+        campaign,
+        resources,
+        new Date(payload.source.captured_at),
+      )
     }
 
     if (changesColetados) {

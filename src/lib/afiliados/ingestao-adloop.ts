@@ -50,6 +50,41 @@ export const adloopDailyMetricSchema = z.object({
   checkout_conversions: z.union([z.number().int().nonnegative(), z.null()]),
 })
 
+const adloopIndiceMetricas = {
+  status: z.string().min(1),
+  bid_modifier: z.coerce.number().optional().nullable(),
+  average_cpc: z.coerce.number().optional().nullable(),
+  clicks: z.coerce.number().int().nonnegative().optional().nullable(),
+  impressions: z.coerce.number().int().nonnegative().optional().nullable(),
+  conversions_value: z.coerce.number().optional().nullable(),
+  cost_per_conversion: z.coerce.number().optional().nullable(),
+  cost: z.coerce.number().optional().nullable(),
+  conversions: z.coerce.number().nonnegative().optional().nullable(),
+}
+
+export const adloopKeywordSchema = z.object({
+  text: z.string().min(1),
+  match_type: z.string().min(1),
+  negative: z.boolean().optional().default(false),
+  ...adloopIndiceMetricas,
+})
+
+export const adloopDeviceSchema = z.object({
+  device: z.string().min(1),
+  ...adloopIndiceMetricas,
+})
+
+export const adloopLocationSchema = z.object({
+  name: z.string().min(1),
+  ...adloopIndiceMetricas,
+})
+
+export const adloopAudienceSchema = z.object({
+  family: z.enum(["AUDIENCE", "GENDER", "AGE_RANGE", "INCOME_RANGE", "PARENTAL_STATUS"]),
+  name: z.string().min(1),
+  ...adloopIndiceMetricas,
+})
+
 export const adloopChangeSchema = z.object({
   event_id: z.string().optional().nullable(),
   changed_at: z.string().min(1),
@@ -79,6 +114,10 @@ export const adloopCampaignSchema = z.object({
   search_terms_audit: z.unknown().optional().nullable(),
   daily_metrics: z.array(adloopDailyMetricSchema).default([]),
   recent_changes: z.array(adloopChangeSchema).optional().default([]),
+  keywords: z.array(adloopKeywordSchema).optional(),
+  devices: z.array(adloopDeviceSchema).optional(),
+  locations: z.array(adloopLocationSchema).optional(),
+  audiences: z.array(adloopAudienceSchema).optional(),
 })
 
 export const adloopErrorSchema = z.object({
@@ -107,6 +146,10 @@ export type AdloopCampaign = z.infer<typeof adloopCampaignSchema>
 export type AdloopDailyMetric = z.infer<typeof adloopDailyMetricSchema>
 export type AdloopChange = z.infer<typeof adloopChangeSchema>
 export type AdloopAccount = z.infer<typeof adloopAccountSchema>
+export type AdloopKeyword = z.infer<typeof adloopKeywordSchema>
+export type AdloopDevice = z.infer<typeof adloopDeviceSchema>
+export type AdloopLocation = z.infer<typeof adloopLocationSchema>
+export type AdloopAudience = z.infer<typeof adloopAudienceSchema>
 
 export type ParseAdloopResult =
   | { ok: true; payload: AdloopSnapshot }

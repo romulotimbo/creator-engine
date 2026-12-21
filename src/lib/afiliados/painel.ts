@@ -229,8 +229,9 @@ export type OrigemAtividade = "snapshot" | "indice"
 /**
  * Atividade mais recente da campanha para a Saúde dos dados: o maior entre o
  * último `CampanhaSnapshot.dataSnapshot` (já é dia) e o dia civil em
- * America/Sao_Paulo da última `IndiceCampanhaLinha.capturadaEm`. Empate fica
- * com o snapshot. Linha de índice conta só aqui, nunca nas regras.
+ * America/Sao_Paulo da última `IndiceCampanhaLinha.capturadaEm` com
+ * `origem = MANUAL`. Empate fica com o snapshot. Linha `COLETA` não conta.
+ * Linha de índice conta só aqui, nunca nas regras.
  */
 export function atividadeMaisRecente(
   ultimoSnapshot: Date | null,
@@ -244,7 +245,7 @@ export function atividadeMaisRecente(
 }
 
 /**
- * Campanha no ar sem atividade (snapshot ou linha de índice — ver
+ * Campanha no ar sem atividade (snapshot ou linha de índice MANUAL — ver
  * `atividadeMaisRecente`) dos últimos `dias` dias: ingestão parada/atrasada e
  * ninguém registrou nada.
  */
@@ -470,7 +471,15 @@ export async function carregarPainel(
     client.campanhaSnapshot.groupBy({ by: ["campanhaId"], _max: { dataSnapshot: true } }),
     client.indiceCampanha.findMany({
       where: { campanha: { status: { in: ["TESTANDO", "ESCALANDO"] } }, linhas: { some: {} } },
-      select: { campanhaId: true, linhas: { orderBy: { capturadaEm: "desc" }, take: 1, select: { capturadaEm: true } } },
+      select: {
+        campanhaId: true,
+        linhas: {
+          where: { origem: "MANUAL" },
+          orderBy: { capturadaEm: "desc" },
+          take: 1,
+          select: { capturadaEm: true },
+        },
+      },
     }),
     client.ofertaDecisao.findMany({
       select: {

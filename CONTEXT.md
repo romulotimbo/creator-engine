@@ -84,8 +84,8 @@ Alerta do widget de capital (não é a Fila). Só vale com produto `ATIVO`, camp
 _Avoid_: tratar o alerta como item da Fila; manter o alerta depois de pausar ou dispensar
 
 **Palavra-chave (índice de campanha)**:
-Identidade de anúncio no Google Ads de uma `Campanha` (texto + correspondência `EXATA`/`FRASE`/`AMPLA`), com lance % e métricas acumuladas Ads. Não é demanda de busca. Excluir a identidade apaga as linhas dela e libera a chave natural `(campanha, texto, correspondência)`. Isso é distinto de gravar uma linha com status `EXCLUIDO`, que mantém a identidade e a chave ocupada.
-_Avoid_: Termo, SerieTermo, “o termo da campanha”; tratar status `EXCLUIDO` como apagar a palavra-chave
+Identidade de anúncio no Google Ads de uma `Campanha` (texto + correspondência `EXATA`/`FRASE`/`AMPLA`), com lance % e métricas acumuladas Ads. Não é demanda de busca. Com `googleAdsCampaignId`, lance e status vigentes espelham o Ads (linha `COLETA`); `validadoVisualmente` e `negativado` continuam manuais. Excluir a identidade apaga as linhas dela e libera a chave natural `(campanha, texto, correspondência)` — só enquanto a campanha ainda não casou com o Ads. Isso é distinto de gravar uma linha com status `EXCLUIDO`, que mantém a identidade e a chave ocupada.
+_Avoid_: Termo, SerieTermo, “o termo da campanha”; tratar status `EXCLUIDO` como apagar a palavra-chave; tratar coleta de índice como Termo do Radar
 
 **Termo**:
 Demanda de busca do Radar (`Termo`/`SerieTermo`), ligada a `OfertaDecisao` ou `ProdutoAfiliado` — nunca a `Campanha`.
@@ -100,5 +100,5 @@ _Avoid_: Termo, SerieTermo; Palavra-chave da campanha; tratar a faixa do Planner
 _Avoid_: update in place; “histórico” como se a tela listasse todas as linhas
 
 **Índice Ads**:
-CPC, cliques, impressões, vendas/conversões e custo de conversão na linha do índice — acumulado do índice desde o início da campanha, reportado pelo Ads. Não substitui o rollup por `VendaAfiliado`.
-_Avoid_: usar métrica do índice como ROI/CPA de keep/kill; fundir com `Campanha.roiReal`/`cpaReal`
+CPC, cliques, impressões, vendas/conversões e custo de conversão na linha do índice — acumulado do índice desde o início da campanha, reportado pelo Ads. Não substitui o rollup por `VendaAfiliado`. Público da ficha usa rótulo de família (`Gênero · Masculino`, `Idade · 45-54`); a API do Ads não entrega gênero+idade numa linha só.
+_Avoid_: usar métrica do índice como ROI/CPA de keep/kill; fundir com `Campanha.roiReal`/`cpaReal`; tratar índice coletado como Termo

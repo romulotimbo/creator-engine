@@ -161,6 +161,12 @@ describe("atividade mais recente (snapshot × índice)", () => {
     it("campanha pausada não entra", () => {
       expect(atrasado("PAUSADO", d("2026-12-08"), null)).toBe(false)
     })
+
+    it("coleta de índice hoje não tira do alerta se o snapshot está velho", () => {
+      // Loader só passa linha MANUAL; COLETA de 18/12 não entra em ultimaLinhaIndice.
+      expect(atrasado("TESTANDO", d("2026-12-14"), null)).toBe(true)
+      expect(atividadeMaisRecente(d("2026-12-14"), null)?.origem).toBe("snapshot")
+    })
   })
 })
 
