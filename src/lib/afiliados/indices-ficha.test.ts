@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { converterIndicesParaFicha, type IndiceSerializado } from "./indices-ficha"
+import { moedaDoGastoAds } from "./ptax"
 
 function indice(parcial: Partial<IndiceSerializado["vigente"]> = {}): IndiceSerializado {
   return {
@@ -50,5 +51,11 @@ describe("converterIndicesParaFicha", () => {
   it("USD não converte", () => {
     const r = converterIndicesParaFicha([indice()], "USD", 5.5)
     expect(r.indices[0].vigente?.vendasConversao).toBe(550)
+  })
+
+  it("conta BRL converte mesmo com campanha marcada USD", () => {
+    const moeda = moedaDoGastoAds("BRL", "USD")
+    const r = converterIndicesParaFicha([indice()], moeda, 5.5)
+    expect(r.indices[0].vigente?.vendasConversao).toBe(100)
   })
 })

@@ -5,7 +5,7 @@ import { despertarFilaAdiada } from "./fila"
 import { faseDaOferta, faseEhAtiva, type FaseOferta } from "./oferta-fase"
 import { rotinaDoSop, rotinaVencida, sopParaRegra } from "@/lib/sops/gatilho"
 import { todayInSaoPaulo } from "./snapshot"
-import { criarConversorUsd } from "./ptax"
+import { criarConversorUsd, moedaDoGastoAds } from "./ptax"
 import { tetoTesteUsd } from "./regras/teste"
 import { reavaliarCampanhasTestando } from "./regras"
 import {
@@ -541,7 +541,7 @@ export async function carregarPainel(
   async function gastoUsdNoIntervalo(campanhaId: string, ini: Date, fimInc: Date): Promise<number> {
     const c = campanhaPorId.get(campanhaId)
     if (!c) return 0
-    const moeda = c.moeda ?? c.contaTrafego?.currencyCode ?? null
+    const moeda = moedaDoGastoAds(c.contaTrafego?.currencyCode, c.moeda)
     const fimEx = new Date(fimInc.getTime() + DIA_MS)
     let total = 0
     for (const s of c.snapshots) {
@@ -711,7 +711,7 @@ export async function carregarPainel(
       const atrasada = full ? snapshotAtrasado(full, atividade?.data ?? null, agora) : false
       let gastoAcum = 0
       let gastoOk = true
-      const moedaGasto = full?.moeda ?? full?.contaTrafego?.currencyCode ?? produto.moeda
+      const moedaGasto = moedaDoGastoAds(full?.contaTrafego?.currencyCode, full?.moeda)
       for (const s of snaps) {
         const usd = await conv.converter(n(s.gasto), moedaGasto, new Date(s.dataSnapshot))
         if (usd == null) {

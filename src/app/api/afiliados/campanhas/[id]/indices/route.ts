@@ -10,7 +10,7 @@ import {
 } from "@/lib/afiliados/indices"
 import { converterIndicesParaFicha } from "@/lib/afiliados/indices-ficha"
 import { ADLOOP_FONTE } from "@/lib/afiliados/ingestao-adloop"
-import { ehBrl, obterPtaxVenda } from "@/lib/afiliados/ptax"
+import { ehBrl, moedaDoGastoAds, obterPtaxVenda } from "@/lib/afiliados/ptax"
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -36,7 +36,7 @@ export async function GET(_: Request, { params }: Params) {
     orderBy: [{ tipo: "asc" }, { chave: "asc" }],
   })
 
-  const moeda = campanha.moeda ?? campanha.contaTrafego?.currencyCode ?? null
+  const moeda = moedaDoGastoAds(campanha.contaTrafego?.currencyCode, campanha.moeda)
   let ptax: number | null = null
   if (ehBrl(moeda)) {
     const coleta = await db.registroColeta.findUnique({

@@ -3,6 +3,7 @@ import { decimalNum } from "@/lib/afiliados"
 import { criarItemFilaComDedup } from "@/lib/afiliados/fila"
 import { getLimiar } from "@/lib/afiliados/limiares"
 import { avaliarRegraTeste, valoresTesteEmUsd } from "./teste"
+import { moedaDoGastoAds } from "@/lib/afiliados/ptax"
 
 /**
  * Re-teste e fôlego financeiro (ticket 08 —
@@ -163,7 +164,7 @@ export async function avaliarRegraReteste(client: PrismaClient, campanhaId: stri
   if (!campanha || campanha.status !== "TESTANDO") return
   if (campanha.produto.comissaoValor == null) return
 
-  const moedaGasto = campanha.moeda ?? campanha.contaTrafego?.currencyCode ?? campanha.produto.moeda
+  const moedaGasto = moedaDoGastoAds(campanha.contaTrafego?.currencyCode, campanha.moeda)
   const convertidos = await valoresTesteEmUsd(client, {
     comissao: decimalNum(campanha.produto.comissaoValor),
     moedaComissao: campanha.produto.moeda,

@@ -60,7 +60,7 @@ function makeFakeDb() {
       contaTrafegoId: "conta-brl",
       nomeCampanhaGoogleAds: "Campanha Timeout",
       googleAdsCampaignId: "30000000001",
-      moeda: "BRL" as string | null,
+      moeda: "USD" as string | null,
       status: "PAUSADO",
       produtoId: "prod1",
       gastoTotalAcumulado: 10 as number | null,
@@ -321,5 +321,14 @@ describe("processarAdloopSnapshot", () => {
     const db = makeFakeDb()
     await processarAdloopSnapshot(db.client, payload())
     expect(db.campanhas[1].adsPrimaryStatus).toBe("LIMITED")
+  })
+
+  it("campanha USD em conta BRL alinha moeda e preserva comissão", async () => {
+    const db = makeFakeDb()
+    expect(db.campanhas[2].moeda).toBe("USD")
+    await processarAdloopSnapshot(db.client, payload())
+    expect(db.campanhas[2].moeda).toBe("BRL")
+    expect(db.campanhas[2].produto.comissaoValor).toBe(50)
+    expect(db.contas[1].currencyCode).toBe("BRL")
   })
 })
