@@ -107,6 +107,9 @@ function makeFakeDb(opts: {
   comissaoValor: number | null
   gastoTotalAcumulado: number | null
   checkoutsCount: number | null
+  moedaCampanha?: string | null
+  currencyCode?: string | null
+  ptaxVenda?: number | null
 }) {
   const itens: Array<{ id: string; regra: string; tipoAlvo: string; alvoId: string; prioridade: string; status: string }> = []
   let nextId = 1
@@ -116,16 +119,22 @@ function makeFakeDb(opts: {
       findUnique: async () => ({
         id: opts.campanhaId,
         status: opts.status,
-        moeda: "USD",
+        moeda: opts.moedaCampanha ?? "USD",
         gastoTotalAcumulado: gasto,
         produto: { comissaoValor: opts.comissaoValor, moeda: "USD" },
-        contaTrafego: { currencyCode: "USD" },
+        contaTrafego: { currencyCode: opts.currencyCode ?? "USD" },
         snapshots: [{ checkoutsCount: opts.checkoutsCount, gasto, dataSnapshot: new Date("2026-12-18T00:00:00Z") }],
       }),
     },
     taxaCambioPtax: {
-      findUnique: async () => null,
-      findFirst: async () => null,
+      findUnique: async () =>
+        opts.ptaxVenda != null
+          ? { data: new Date("2026-12-18T00:00:00Z"), ptaxVenda: opts.ptaxVenda }
+          : null,
+      findFirst: async () =>
+        opts.ptaxVenda != null
+          ? { data: new Date("2026-12-18T00:00:00Z"), ptaxVenda: opts.ptaxVenda }
+          : null,
       upsert: async () => ({}),
     },
     itemFila: {
@@ -215,5 +224,21 @@ describe("avaliarRegraTesteCampanha (trigger)", () => {
     })
     await avaliarRegraTesteCampanha(client, "c1")
     expect(itens.filter((i) => i.regra === "teste.tetoComissao")).toHaveLength(0)
+  })
+
+  it("conta BRL com campanha USD não trata gasto em real como dólar", async () => {
+    const { client, itens } = makeFakeDb({
+      campanhaId: "c1",
+      status: "TESTANDO",
+      comissaoValor: 360,
+      gastoTotalAcumulado: 514.38,
+      checkoutsCount: 0,
+      moedaCampanha: "USD",
+      currencyCode: "BRL",
+      ptaxVenda: 5.7,
+    })
+    await avaliarRegraTesteCampanha(client, "c1")
+    expect(itens.filter((i) => i.regra === "teste.tetoComissao")).toHaveLength(0)
+    expect(itens.filter((i) => i.regra === "teste.alertaFaixaAlta")).toHaveLength(0)
   })
 })

@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@prisma/client"
 import { criarItemFilaComDedup } from "@/lib/afiliados/fila"
 import { decimalNum } from "@/lib/afiliados"
-import { criarConversorUsd, ehBrl } from "@/lib/afiliados/ptax"
+import { criarConversorUsd, ehBrl, moedaDoGastoAds } from "@/lib/afiliados/ptax"
 
 /**
  * Regras de teste inicial (ticket 07 — .scratch/afiliados-ciclo-oportunidade-escala).
@@ -107,7 +107,7 @@ export async function avaliarRegraTesteCampanha(client: PrismaClient, campanhaId
   if (!campanha || campanha.status !== "TESTANDO") return
   if (campanha.produto.comissaoValor == null) return // sem comissão cadastrada, regra não tem base pra rodar
 
-  const moedaGasto = campanha.moeda ?? campanha.contaTrafego?.currencyCode ?? campanha.produto.moeda
+  const moedaGasto = moedaDoGastoAds(campanha.contaTrafego?.currencyCode, campanha.moeda)
   const convertidos = await valoresTesteEmUsd(client, {
     comissao: decimalNum(campanha.produto.comissaoValor),
     moedaComissao: campanha.produto.moeda,

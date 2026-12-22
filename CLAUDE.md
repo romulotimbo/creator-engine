@@ -351,8 +351,10 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   faz `mutate`. `source.provider` = `google_ads_api`. A fonte interna do chip continua
   `n8n_adloop` e o rótulo da UI ainda diz `Sync n8n/AdLoop`. Casa campanha por
   `googleAdsCampaignId` e depois pelo nome; nunca auto-cria. Grava gasto na moeda original;
-  o Painel e o teto convertem BRL→USD pela PTAX de venda (BCB) na leitura. Sem cotação, o
-  trecho em BRL fica de fora do total e a Saúde avisa. Workflows: Collect+POST
+  o Painel e o teto convertem BRL→USD pela PTAX de venda (BCB) na leitura, usando
+  `ContaTrafego.currencyCode` (a conta vence `Campanha.moeda`). Sem cotação, o
+  trecho em BRL fica de fora do total e a Saúde avisa. A ingestão alinha
+  `Campanha.moeda` ao `currency_code` Ads mesmo quando o campo já estava preenchido. Workflows: Collect+POST
   `aCeAdsCollect26` (ativo), Daily D-1 `aCeAdsDaily2026` (cron `0 7 * * *`, timezone
   `America/Sao_Paulo`, ativo), Weekly Backfill `aCeAdsWeekly26` (domingo `0 8 * * 0`,
   janela D-7..D-1, ativo), Manual `aCeAdsManual26` (inativo). Daily e Weekly ainda não
@@ -485,6 +487,10 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   SOPs 3 e 6–12, versões 2.2.0 / 1.2.0; conserva gatilho, status e execuções) e
   `prisma/sql/26-afiliados-painel-hoje-adloop.sql` (schema snapshot Ads/PTAX/`nomeCurto` +
   expirar itens antigos de teto/faixa alta).
+- **SQL prod (depois do deploy desta correção de moeda, antes do merge na `main`):**
+  `prisma/sql/27-afiliados-moeda-gasto-conta.sql` (alinhar `Campanha.moeda` ao
+  `currencyCode` da conta; expirar teto/faixa alta `ABERTO`/`ADIADO` de campanhas
+  `TESTANDO` em conta BRL).
 - **Specs:** `openspec/specs/afiliados-painel`, `afiliados-ciclo-status`, `afiliados-ofertas-unidade`, `sops-gatilho`. Change arquivada em `openspec/changes/archive/2026-12-11-afiliados-visao-gerencial/`.
 
 ---

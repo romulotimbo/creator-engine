@@ -1,6 +1,14 @@
 import { describe, it, expect } from "vitest"
 import type { PrismaClient } from "@prisma/client"
-import { converterBrlParaUsd, criarConversorUsd, ehBrl, obterPtaxVenda } from "./ptax"
+import {
+  converterBrlParaUsd,
+  criarConversorUsd,
+  ehBrl,
+  moedaCampanhaDivergente,
+  moedaDoGastoAds,
+  moedaInicialFicha,
+  obterPtaxVenda,
+} from "./ptax"
 
 function makeDb(rows: Array<{ data: Date; ptaxVenda: number }> = []) {
   const store = [...rows]
@@ -52,5 +60,37 @@ describe("ptax", () => {
     expect(await conv.converter(550, "BRL", new Date("2026-12-18T00:00:00Z"))).toBeNull()
     expect(conv.faltouPtax).toBe(true)
     expect(await conv.converter(100, "USD", new Date("2026-12-18T00:00:00Z"))).toBe(100)
+  })
+
+  it("conta BRL vence campanha marcada USD", () => {
+    expect(moedaDoGastoAds("BRL", "USD")).toBe("BRL")
+    expect(moedaDoGastoAds(null, "USD")).toBe("USD")
+    expect(moedaDoGastoAds("USD", "BRL")).toBe("USD")
+  })
+
+  it("R$ equivale a BRL na divergência", () => {
+    expect(moedaCampanhaDivergente("R$", "BRL")).toBe(false)
+    expect(moedaCampanhaDivergente("USD", "BRL")).toBe(true)
+    expect(moedaCampanhaDivergente(null, "BRL")).toBe(true)
+  })
+
+  it("ficha abre moeda persistida, senão a da conta, senão vazio", () => {
+    expect(moedaInicialFicha("USD", "BRL")).toBe("USD")
+    expect(moedaInicialFicha(null, "BRL")).toBe("BRL")
+    expect(moedaInicialFicha(null, null)).toBe("")
+  })
+
+  it("conta BRL + campanha USD converte 550 / 5,50 = 100", async () => {
+    const { client } = makeDb([{ data: new Date("2026-12-18T00:00:00Z"), ptaxVenda: 5.5 }])
+    const conv = criarConversorUsd(client)
+    const moeda = moedaDoGastoAds("BRL", "USD")
+    expect(await conv.converter(550, moeda, new Date("2026-12-18T00:00:00Z"))).toBe(100)
+  })
+
+  it("conta USD não divide pela PTAX", async () => {
+    const { client } = makeDb([{ data: new Date("2026-12-18T00:00:00Z"), ptaxVenda: 5.5 }])
+    const conv = criarConversorUsd(client)
+    const moeda = moedaDoGastoAds("USD", "USD")
+    expect(await conv.converter(100, moeda, new Date("2026-12-18T00:00:00Z"))).toBe(100)
   })
 })

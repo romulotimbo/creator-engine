@@ -40,7 +40,7 @@ export async function carregarFichaCampanha(
       where: { id },
       include: {
         produto: { select: { id: true, slug: true, nome: true, ofertaDecisaoId: true } },
-        contaTrafego: { select: { id: true, slug: true, nome: true } },
+        contaTrafego: { select: { id: true, slug: true, nome: true, currencyCode: true } },
         snapshots: { orderBy: { dataSnapshot: "desc" } },
         statusLogs: { orderBy: { data: "desc" } },
       },

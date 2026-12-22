@@ -11,6 +11,7 @@ import {
   type AdloopSnapshot,
 } from "./ingestao-adloop"
 import { espelharIndicesCampanha } from "./indices-coleta-processar"
+import { moedaCampanhaDivergente } from "./ptax"
 
 export type AdloopProcessamentoResumo = {
   ok: true
@@ -219,8 +220,9 @@ export async function processarAdloopSnapshot(
 
     const identidade: Prisma.CampanhaUpdateInput = {}
     if (!casada.googleAdsCampaignId) identidade.googleAdsCampaignId = campaign.campaign_id
-    if (!casada.moeda && (campaign.currency_code || account?.currency_code)) {
-      identidade.moeda = campaign.currency_code || account?.currency_code
+    const adsMoeda = campaign.currency_code || account?.currency_code
+    if (adsMoeda && moedaCampanhaDivergente(casada.moeda, adsMoeda)) {
+      identidade.moeda = adsMoeda
     }
     if (campaignColetado) {
       if (campaign.campaign_status != null) identidade.adsCampaignStatus = campaign.campaign_status

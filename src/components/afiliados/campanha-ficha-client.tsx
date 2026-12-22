@@ -15,6 +15,7 @@ import type { SnapshotGastoFicha } from "@/lib/afiliados/snapshot-lista"
 import { PRIORIDADE_FILA_LABELS } from "@/lib/afiliados/fila"
 import { ORIGEM_AJUSTE_LABELS, TIPO_AJUSTE_LABELS } from "@/lib/afiliados/ajustes"
 import { formatDate } from "@/lib/utils"
+import { moedaDoGastoAds, moedaInicialFicha } from "@/lib/afiliados/ptax"
 import { CampanhaIndicesPanel } from "@/components/afiliados/campanha-indices-panel"
 import {
   Button, Input, Select, Field, FormError, FormActions, Surface,
@@ -33,7 +34,7 @@ export type CampanhaFichaData = {
   budgetDiarioDefinido: number | null
   budgetTesteAlocado: number | null
   contaTrafegoId: string | null
-  contaTrafego: { id: string; slug: string; nome: string } | null
+  contaTrafego: { id: string; slug: string; nome: string; currencyCode?: string | null } | null
   nomeContaAds: string | null
   dataInicio: string | null
   dataFim: string | null
@@ -129,7 +130,9 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
   const [dataInicio, setDataInicio] = useState(initial.dataInicio || "")
   const [dataFim, setDataFim] = useState(initial.dataFim || "")
   const [linkPainel, setLinkPainel] = useState(initial.linkPainelGoogleAds || "")
-  const [moeda, setMoeda] = useState(initial.moeda || "USD")
+  const [moeda, setMoeda] = useState(
+    moedaInicialFicha(initial.moeda, initial.contaTrafego?.currencyCode),
+  )
   const [linkBridge, setLinkBridge] = useState(initial.linkBridge || "")
   const [tipoBridge, setTipoBridge] = useState(initial.tipoBridge || "")
   const [bridgeObservacoes, setBridgeObservacoes] = useState(initial.bridgeObservacoes || "")
@@ -333,7 +336,7 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
     }
   }
 
-  const moedaAtual = moeda || "USD"
+  const moedaAtual = moedaDoGastoAds(initial.contaTrafego?.currencyCode, moeda) || "USD"
   const proxima = initial.itensFila[0]
 
   return (
@@ -681,7 +684,12 @@ export function CampanhaFichaClient({ initial }: { initial: CampanhaFichaData })
               <Input id="campanha-fim" type="date" lang="pt-BR" value={dataFim} onChange={(e) => setDataFim(e.target.value)} />
             </Field>
             <Field label="Moeda" htmlFor="campanha-moeda">
-              <Input id="campanha-moeda" value={moeda} onChange={(e) => setMoeda(e.target.value)} />
+              <Input
+                id="campanha-moeda"
+                value={moeda}
+                placeholder="USD"
+                onChange={(e) => setMoeda(e.target.value)}
+              />
             </Field>
             <Field label="Link do painel do Google Ads" htmlFor="campanha-painel">
               <Input id="campanha-painel" value={linkPainel} onChange={(e) => setLinkPainel(e.target.value)} />

@@ -36,6 +36,48 @@ export function ehUsd(moeda: string | null | undefined): boolean {
   return m === "USD" || m === "US$" || m === "DOLAR" || m === "DÓLAR"
 }
 
+/** Código canônico para comparar moedas (`R$` ≡ `BRL`). */
+export function codigoMoedaCanonico(moeda: string | null | undefined): string | null {
+  if (!moeda?.trim()) return null
+  if (ehBrl(moeda)) return "BRL"
+  const m = moeda.trim().toUpperCase()
+  if (m === "USD" || m === "US$" || m === "DOLAR" || m === "DÓLAR") return "USD"
+  return m
+}
+
+/**
+ * Moeda do gasto Ads: a conta define o `cost` no Google Ads.
+ * `Campanha.moeda` só entra quando a conta não tem `currencyCode`.
+ */
+export function moedaDoGastoAds(
+  currencyCode: string | null | undefined,
+  campanhaMoeda: string | null | undefined,
+): string | null {
+  const conta = currencyCode?.trim() || null
+  if (conta) return conta
+  return campanhaMoeda?.trim() || null
+}
+
+/** True quando a moeda Ads deve gravar/atualizar `Campanha.moeda`. */
+export function moedaCampanhaDivergente(
+  atual: string | null | undefined,
+  ads: string | null | undefined,
+): boolean {
+  if (!ads?.trim()) return false
+  if (!atual?.trim()) return true
+  return codigoMoedaCanonico(atual) !== codigoMoedaCanonico(ads)
+}
+
+/** Valor inicial do campo Moeda na ficha: persistido, senão conta, senão vazio. */
+export function moedaInicialFicha(
+  campanhaMoeda: string | null | undefined,
+  currencyCode: string | null | undefined,
+): string {
+  if (campanhaMoeda?.trim()) return campanhaMoeda.trim()
+  if (currencyCode?.trim()) return currencyCode.trim()
+  return ""
+}
+
 type FetchLike = typeof fetch
 
 async function buscarPtaxBcb(data: Date, fetchFn: FetchLike): Promise<number | null> {
