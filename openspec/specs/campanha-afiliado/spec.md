@@ -116,3 +116,21 @@ O sistema SHALL permitir criar, editar, listar e encerrar/excluir campanhas a pa
 - **WHEN** o produto tem três campanhas (conta A / DE / PRINCIPAL, conta A / FR / PRINCIPAL, conta B / DE / CONTINGENCIA)
 - **THEN** a sub-lista de contas do catálogo mostra as três linhas com conta, geo, papel e status — não apenas “Contas: 3”
 
+### Requirement: Identidade Google Ads da campanha
+`Campanha` SHALL ter `googleAdsCampaignId` opcional, único por `contaTrafegoId` quando preenchido. A ingestão AdLoop SHALL gravá-lo no primeiro casamento. O operador NÃO precisa preenchê-lo à mão para a ingestão antiga por nome continuar funcionando.
+
+#### Scenario: Id gravado no primeiro sync
+- **WHEN** a campanha casa pelo nome e o payload traz `campaign_id: "21456789012"`
+- **THEN** `googleAdsCampaignId` fica `21456789012` e o próximo sync casa pelo id mesmo se o nome no Ads mudar
+
+### Requirement: Estado de entrega lido do Ads
+A ingestão SHALL persistir o último `campaign_status`, `primary_status`, `primary_status_reasons` e o resumo `ad_compliance` da campanha, só para leitura no Painel. O Creator Engine NÃO SHALL alterar esses valores no Google Ads. Sem o recurso `ad_group_ad`, o compliance persistido NÃO SHALL ser marcado como aprovado. Pausar ou encerrar a campanha NÃO SHALL apagar o compliance persistido.
+
+#### Scenario: Anúncio limitado
+- **WHEN** a campanha está `TESTANDO`, o payload traz `primary_status: "LIMITED"` e `approved_limited_count: 1`
+- **THEN** a oferta ativa mostra `ANÚNCIO LIMITADO/REPROVADO` e o chip de políticas fica âmbar
+
+#### Scenario: Anúncio limitado em campanha pausada
+- **WHEN** a campanha está `PAUSADO` e o último compliance persistido tem `approved_limited_count: 1`
+- **THEN** o chip de políticas não lista essa campanha e o compliance persistido permanece
+

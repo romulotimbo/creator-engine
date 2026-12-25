@@ -7,5 +7,5 @@
 ## 2. Verificação
 
 - [x] 2.1 `npm test` no recorte de `painel.test.ts` e `npx tsc --noEmit`
-- [ ] 2.2 Conferir no Painel de produção, depois do deploy: chip Políticas Ads deixa de listar `Hume Care GLP1-MediaScalers-US-122026`; campanha `TESTANDO` limitada continua no detalhe
+- [x] 2.2 Conferir no Painel de produção, depois do deploy: chip Políticas Ads deixa de listar `Hume Care GLP1-MediaScalers-US-122026`; campanha `TESTANDO` limitada continua no detalhe
 - [x] 2.3 Atualizar o `CLAUDE.md` (Saúde dos dados) com o recorte `TESTANDO`/`ESCALANDO` do chip Políticas Ads
