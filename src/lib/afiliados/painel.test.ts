@@ -3,6 +3,7 @@ import {
   agregarRetorno,
   atividadeMaisRecente,
   calcularTaxaAprovacao,
+  campanhaEntraPoliticasAds,
   gastoAposPausa,
   intervaloPeriodo,
   parsePeriodoPainel,
@@ -167,6 +168,69 @@ describe("atividade mais recente (snapshot × índice)", () => {
       expect(atrasado("TESTANDO", d("2026-12-14"), null)).toBe(true)
       expect(atividadeMaisRecente(d("2026-12-14"), null)?.origem).toBe("snapshot")
     })
+  })
+})
+
+describe("chip Políticas Ads", () => {
+  const limited = { approved_limited_count: 1, disapproved_count: 0 }
+  const disapproved = { approved_limited_count: 0, disapproved_count: 1 }
+
+  it("PAUSADO com anúncio limitado fica de fora", () => {
+    expect(
+      campanhaEntraPoliticasAds({
+        status: "PAUSADO",
+        adsPrimaryStatus: "PAUSED",
+        adsAdCompliance: limited,
+      }),
+    ).toBe(false)
+  })
+
+  it("ENCERRADO com anúncio reprovado fica de fora", () => {
+    expect(
+      campanhaEntraPoliticasAds({
+        status: "ENCERRADO",
+        adsPrimaryStatus: "PAUSED",
+        adsAdCompliance: disapproved,
+      }),
+    ).toBe(false)
+  })
+
+  it("TESTANDO com anúncio limitado entra", () => {
+    expect(
+      campanhaEntraPoliticasAds({
+        status: "TESTANDO",
+        adsPrimaryStatus: "ELIGIBLE",
+        adsAdCompliance: limited,
+      }),
+    ).toBe(true)
+  })
+
+  it("ESCALANDO com primary LIMITED entra", () => {
+    expect(
+      campanhaEntraPoliticasAds({
+        status: "ESCALANDO",
+        adsPrimaryStatus: "LIMITED",
+        adsAdCompliance: { approved_limited_count: 0, disapproved_count: 0 },
+      }),
+    ).toBe(true)
+  })
+
+  it("voltar a TESTANDO com limited reacende", () => {
+    const compliance = limited
+    expect(
+      campanhaEntraPoliticasAds({
+        status: "PAUSADO",
+        adsPrimaryStatus: "PAUSED",
+        adsAdCompliance: compliance,
+      }),
+    ).toBe(false)
+    expect(
+      campanhaEntraPoliticasAds({
+        status: "TESTANDO",
+        adsPrimaryStatus: "LIMITED",
+        adsAdCompliance: compliance,
+      }),
+    ).toBe(true)
   })
 })
 

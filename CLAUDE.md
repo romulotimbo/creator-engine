@@ -478,6 +478,11 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   nas regras. Botão **"Sem alteração"** por campanha (`POST /api/afiliados/campanhas/[id]/snapshots/sem-alteracao`,
   `snapshot.ts:registrarSemAlteracao`) grava o snapshot de hoje com o mesmo acumulado e
   gasto/impressões/cliques/conversões = 0; 409 se já há leitura do dia (nunca sobrescreve).
+- **Saúde dos dados — Políticas Ads** (change `afiliados-politicas-ads-status-ativo`): o chip só
+  lista campanha `TESTANDO`/`ESCALANDO` (`painel.ts:campanhaEntraPoliticasAds`). Entra com
+  `adsPrimaryStatus` `LIMITED`/`NOT_ELIGIBLE` ou `approved_limited_count`/`disapproved_count` > 0.
+  `PAUSADO`/`ENCERRADO` fica de fora mesmo com compliance limitado persistido. Recorte pelo status
+  operacional do Creator Engine, não por `adsCampaignStatus`.
 - **SQL prod (rodar no VPS antes do merge na `main`, nesta ordem):**
   `prisma/sql/20-afiliados-visao-gerencial.sql` (schema), `prisma/sql/21-sops-afiliados.sql`
   (reorganiza os 5 SOPs e cria 6–9 + rotinas em RASCUNHO; não toca SOP que já tem gatilho),

@@ -262,6 +262,22 @@ export function snapshotAtrasado(
   return new Date(inicio).getTime() < limite
 }
 
+/**
+ * Chip Políticas/Reprovações Ads: só campanha no ar (`TESTANDO`/`ESCALANDO`)
+ * com primary LIMITED/NOT_ELIGIBLE ou anúncio limitado/reprovado.
+ * Recorte pelo status operacional do Creator Engine, não pelo Ads.
+ */
+export function campanhaEntraPoliticasAds(campanha: {
+  status: string
+  adsPrimaryStatus: string | null
+  adsAdCompliance: unknown
+}): boolean {
+  if (campanha.status !== "TESTANDO" && campanha.status !== "ESCALANDO") return false
+  const p = (campanha.adsPrimaryStatus ?? "").toUpperCase()
+  const comp = campanha.adsAdCompliance as { approved_limited_count?: number; disapproved_count?: number } | null
+  return p === "LIMITED" || p === "NOT_ELIGIBLE" || (comp?.approved_limited_count ?? 0) > 0 || (comp?.disapproved_count ?? 0) > 0
+}
+
 // ── Loader ───────────────────────────────────────────────────────────────────
 
 export const DIAS_VENDA_PENDENTE_ANTIGA = 30
@@ -857,11 +873,7 @@ export async function carregarPainel(
     }))
 
   const politicas = campanhas
-    .filter((c) => {
-      const p = (c.adsPrimaryStatus ?? "").toUpperCase()
-      const comp = c.adsAdCompliance as { approved_limited_count?: number; disapproved_count?: number } | null
-      return p === "LIMITED" || p === "NOT_ELIGIBLE" || (comp?.approved_limited_count ?? 0) > 0 || (comp?.disapproved_count ?? 0) > 0
-    })
+    .filter((c) => campanhaEntraPoliticasAds(c))
     .map((c) => ({ campanhaId: c.id, nome: c.nomeCampanhaGoogleAds, primaryStatus: c.adsPrimaryStatus }))
 
   const rotinas = sopsComGatilho.flatMap((s) => {
