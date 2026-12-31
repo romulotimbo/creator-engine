@@ -2,6 +2,7 @@ import type { PrismaClient } from "@prisma/client"
 import { decimalNum } from "@/lib/afiliados"
 import { despertarFilaAdiada } from "./fila"
 import { faseDaOferta, GRUPOS_FASE, type FaseOferta } from "./oferta-fase"
+import { comissaoAprovadaDasVendas } from "./oferta-capsula"
 
 /**
  * Lista única de Ofertas (afiliados-visao-gerencial, F3): cada linha é uma
@@ -89,7 +90,7 @@ export async function carregarOfertas(client: PrismaClient): Promise<LinhaOferta
   } as const
 
   await despertarFilaAdiada(client)
-  const [ofertas, orfaos, itens] = await Promise.all([
+  const [ofertas, orfaos, itens, vendasAprovadas] = await Promise.all([
     client.ofertaDecisao.findMany({
       select: {
         id: true,
@@ -119,7 +120,19 @@ export async function carregarOfertas(client: PrismaClient): Promise<LinhaOferta
       where: { status: "ABERTO" },
       select: { tipoAlvo: true, alvoId: true },
     }),
+    client.vendaAfiliado.findMany({
+      where: { status: "APROVADA", produtoId: { not: null } },
+      select: { produtoId: true, status: true, valorComissao: true },
+    }),
   ])
+
+  const vendasPorProduto = new Map<string, typeof vendasAprovadas>()
+  for (const v of vendasAprovadas) {
+    if (!v.produtoId) continue
+    const lista = vendasPorProduto.get(v.produtoId) ?? []
+    lista.push(v)
+    vendasPorProduto.set(v.produtoId, lista)
+  }
 
   const pendentesPorAlvo = new Map<string, number>()
   for (const i of itens) pendentesPorAlvo.set(i.alvoId, (pendentesPorAlvo.get(i.alvoId) ?? 0) + 1)
@@ -138,18 +151,20 @@ export async function carregarOfertas(client: PrismaClient): Promise<LinhaOferta
         decisoesPendentes: ofertaId ? pendentesPorAlvo.get(ofertaId) ?? 0 : 0,
       }
     }
-    // Rollup por campanha (grão diário, VendaAfiliado aprovada) — mesma fonte das regras.
+    // Gasto no rollup da campanha. Comissão da oferta = vendas APROVADA do produto,
+    // inclusive as ainda sem campanhaId (não infla o rollup da campanha).
     const gasto = p.campanhas.reduce((acc, c) => acc + (num(c.gastoTotalAcumulado) ?? 0), 0)
-    const receita = p.campanhas.reduce((acc, c) => acc + (num(c.receitaConfirmadaAcumulada) ?? 0), 0)
     const temRollup = p.campanhas.some((c) => c.gastoTotalAcumulado != null)
+    const gastoTotal = temRollup ? gasto : num(p.gastoTotalAcumulado)
+    const receita = comissaoAprovadaDasVendas(vendasPorProduto.get(p.id) ?? [])
     return {
       produtoStatus: p.status,
       pausaOrigem: p.pausaOrigem,
       campanhasNoAr: p.campanhas.filter((c) => NO_AR.includes(c.status)).length,
       campanhasTotal: p.campanhas.length,
-      gastoTotal: temRollup ? gasto : num(p.gastoTotalAcumulado),
-      comissaoAprovada: temRollup ? receita : num(p.receitaConfirmadaAcumulada),
-      roiReal: temRollup ? (gasto > 0 ? (receita - gasto) / gasto : null) : num(p.roiReal),
+      gastoTotal,
+      comissaoAprovada: receita,
+      roiReal: gastoTotal != null && gastoTotal > 0 ? (receita - gastoTotal) / gastoTotal : null,
       decisoesPendentes:
         p.campanhas.reduce((acc, c) => acc + (pendentesPorAlvo.get(c.id) ?? 0), 0) +
         (ofertaId ? pendentesPorAlvo.get(ofertaId) ?? 0 : 0),

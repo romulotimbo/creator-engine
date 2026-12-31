@@ -147,6 +147,15 @@ export type VendaPainel = {
   valorComissao: Num
 }
 
+/** Venda da oferta ativa: produto da oferta ou campanha dela, mesmo sem campanhaId. */
+export function vendaEntraNoRetornoDaOferta(
+  venda: { produtoId: string | null; campanhaId: string | null },
+  produtoId: string,
+  campanhaIds: Set<string>,
+): boolean {
+  return venda.produtoId === produtoId || (!!venda.campanhaId && campanhaIds.has(venda.campanhaId))
+}
+
 /** Soma gasto e vendas num resumo; vendas canceladas/estornadas não entram. */
 export function resumirRetorno(
   gasto: number,
@@ -705,8 +714,8 @@ export async function carregarPainel(
     const ids = new Set(produto.campanhas.map((c) => c.id))
     let gasto = 0
     for (const id of ids) gasto += await gastoUsdNoIntervalo(id, mesIni, jMes.fim)
-    const vendas = (await vendasUsdNoIntervalo(mesIni, jMes.fim)).filter(
-      (v) => v.produtoId === produto.id || (v.campanhaId && ids.has(v.campanhaId)),
+    const vendas = (await vendasUsdNoIntervalo(mesIni, jMes.fim)).filter((v) =>
+      vendaEntraNoRetornoDaOferta(v, produto.id, ids),
     )
     const comissaoBruta = produto.comissaoValor != null ? n(produto.comissaoValor) : u.comissaoValor
     const comissaoUsd =

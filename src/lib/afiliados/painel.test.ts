@@ -10,6 +10,7 @@ import {
   resumirRetorno,
   snapshotAtrasado,
   taxasPorPlataforma,
+  vendaEntraNoRetornoDaOferta,
 } from "./painel"
 import { faseDaOferta } from "./oferta-fase"
 
@@ -70,6 +71,45 @@ describe("resumirRetorno", () => {
 
   it("sem gasto não inventa ROI", () => {
     expect(resumirRetorno(0, [], {}, 0.8).roiConfirmado).toBeNull()
+  })
+
+  it("venda SMARTADV sem campanha entra no Placar pela data da venda", () => {
+    const r = resumirRetorno(
+      37.76,
+      [
+        {
+          campanhaId: null,
+          produtoId: "prod-melara",
+          plataformaAfil: "SMARTADV",
+          status: "APROVADA",
+          valorComissao: 54,
+        },
+      ],
+      {},
+      0.8,
+    )
+    expect(r.comissaoAprovada).toBe(54)
+    expect(r.lucro).toBeCloseTo(54 - 37.76)
+  })
+})
+
+describe("vendaEntraNoRetornoDaOferta", () => {
+  it("oferta ativa Melara inclui venda do produto mesmo sem campanhaId", () => {
+    const ids = new Set(["camp-melara"])
+    expect(
+      vendaEntraNoRetornoDaOferta(
+        { produtoId: "prod-melara", campanhaId: null },
+        "prod-melara",
+        ids,
+      ),
+    ).toBe(true)
+    expect(
+      vendaEntraNoRetornoDaOferta(
+        { produtoId: "prod-katori", campanhaId: null },
+        "prod-melara",
+        ids,
+      ),
+    ).toBe(false)
   })
 })
 

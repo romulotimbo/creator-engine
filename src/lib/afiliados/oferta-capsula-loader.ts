@@ -4,7 +4,7 @@ import { db } from "@/lib/db"
 import { decimalNum } from "@/lib/afiliados"
 import { despertarFilaAdiada } from "@/lib/afiliados/fila"
 import { faseDaOferta } from "@/lib/afiliados/oferta-fase"
-import { totaisOferta, type CampanhaNumeros } from "@/lib/afiliados/oferta-capsula"
+import { comissaoAprovadaDasVendas, totaisOferta, type CampanhaNumeros } from "@/lib/afiliados/oferta-capsula"
 
 const produtoInclude = {
   campanhas: {
@@ -52,11 +52,17 @@ export const carregarCapsulaOferta = cache(async (id: string) => {
   const alvoIds = [...campanhaIds, ...(oferta ? [oferta.id] : [])]
 
   await despertarFilaAdiada(db)
-  const [itensFila, vendasCount] = await Promise.all([
+  const [itensFila, vendasCount, vendasAprovadas] = await Promise.all([
     db.itemFila.findMany({ where: { alvoId: { in: alvoIds } }, orderBy: { createdAt: "desc" } }),
     produto
       ? db.vendaAfiliado.count({ where: { OR: [{ produtoId: produto.id }, { campanhaId: { in: campanhaIds } }] } })
       : Promise.resolve(0),
+    produto
+      ? db.vendaAfiliado.findMany({
+          where: { produtoId: produto.id, status: "APROVADA" },
+          select: { status: true, valorComissao: true },
+        })
+      : Promise.resolve([]),
   ])
 
   const numerosCampanhas: CampanhaNumeros[] = campanhas.map((c) => ({
@@ -75,7 +81,7 @@ export const carregarCapsulaOferta = cache(async (id: string) => {
     fase: faseDaOferta({ statusDecisao: oferta?.statusDecisao, produto }),
     campanhas,
     numerosCampanhas,
-    totais: totaisOferta(numerosCampanhas),
+    totais: totaisOferta(numerosCampanhas, comissaoAprovadaDasVendas(vendasAprovadas)),
     itensFila,
     abertos: itensFila.filter((i) => i.status === "ABERTO"),
     vendasCount,

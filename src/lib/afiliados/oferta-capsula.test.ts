@@ -19,6 +19,14 @@ describe("totaisOferta", () => {
   it("gasto zero: ROI nulo", () => {
     expect(totaisOferta([{ gasto: 0, comissao: 10 }]).roi).toBeNull()
   })
+
+  it("comissão do produto inclui venda sem campanha; campanha aberta não herda", () => {
+    const campanhas = [{ gasto: 37.76, comissao: 0 }]
+    const t = totaisOferta(campanhas, 54)
+    expect(t.comissao).toBe(54)
+    expect(t.roi).toBeCloseTo((54 - 37.76) / 37.76)
+    expect(campanhas[0].comissao).toBe(0)
+  })
 })
 
 describe("parcelaCampanha", () => {

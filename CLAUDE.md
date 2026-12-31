@@ -417,7 +417,21 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   `AFILIADOS_OFFLINE_TOKEN`, header `X-Offline-Token`) — CSV pronto para
   `AdsApp.bulkUploads().newCsvUpload().forOfflineConversions()`; só venda `APROVADA` sobe,
   nunca checkout.
-- **Postback MediaScalers/Everflow:** `GET /api/afiliados/postback/mediascalers`
+- **Postback duplo da landing (padrão de produto novo):** a URL da rede aponta
+  só para o `*-postback` da LP. A landing sobe a conversão ao Google Ads e
+  encaminha a mesma venda a `GET /api/afiliados/postback` com
+  `produto=<ProdutoAfiliado.slug>`, `txid`, `payout` e `key`. Receptor genérico
+  em `src/lib/afiliados/postback-generico.ts`; produto resolvido pelo slug,
+  nunca por `googleAdsCustomerId` nem pelo domínio. Grava `VendaAfiliado`
+  (`origem=WEBHOOK`, `status=APROVADA`, `plataformaAfil` do produto,
+  `statusUploadAds=ENVIADA`) idempotente por `(plataformaAfil, txid)`.
+  `campaign` casa `Campanha.googleAdsCampaignId` do mesmo produto; sem
+  casamento a venda entra sem campanha e a oferta mesmo assim soma a comissão.
+  Env da landing: `CREATOR_ENGINE_POSTBACK_URL`, `CREATOR_ENGINE_POSTBACK_TOKEN`,
+  `CREATOR_ENGINE_PRODUTO_SLUG`. Falha do CE não muda o HTTP da rede. Guia:
+  `docs/postback-duplo-landing.md`. Produto novo nasce com postback duplo e
+  **não** ganha rota nova no Creator Engine.
+- **Postback MediaScalers/Everflow (fallback Katori):** `GET /api/afiliados/postback/mediascalers`
   autenticado pelo query param `key` (`AFILIADOS_POSTBACK_TOKEN`), distinto dos
   tokens de ingestão e de conversão offline. A Everflow dispara GET e não manda
   header. Grava `VendaAfiliado` (`origem=WEBHOOK`, `status=APROVADA`,
@@ -428,9 +442,11 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   não muda):
   `https://romulohub.cloud/creator-engine/api/afiliados/postback/mediascalers?gclid={sub1}&txid={transaction_id}&payout={payout_amount}&currency=USD&cta={sub2}&campaign={sub3}&key=TOKEN`
   — usar `{payout_amount}`, nunca `{payout}`. Reenvio da venda de 20/12/2026
-  exige `data=2026-12-20T22:03:00Z`. Atribuição automática nas vendas futuras
-  depende do sufixo `campaignid={campaignid}` nas campanhas, do `script.js`
-  gravar o id em `sub3` e do macro `{sub3}` na URL; até lá a atribuição é manual.
+  exige `data=2026-12-20T22:03:00Z`. A landing da Katori também encaminha ao
+  receptor genérico; o mesmo `txid` não duplica. Atribuição automática nas
+  vendas futuras depende do sufixo `campaignid={campaignid}` nas campanhas, do
+  `script.js` gravar o id e da landing ecoar em `campaign`; até lá a atribuição
+  é manual.
 - **Rotas M2M sem Authelia na borda:** `/api/afiliados/ingestao`,
   `/api/afiliados/conversoes-offline/*` e `/api/afiliados/postback/*` têm router
   Traefik próprio em `docker-compose.prod.yml`

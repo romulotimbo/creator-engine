@@ -12,11 +12,27 @@ export type CampanhaNumeros = {
 
 export type TotaisOferta = { gasto: number; comissao: number; roi: number | null }
 
-/** Gasto e comissão aprovada somados das campanhas; ROI confirmado = (comissão − gasto) / gasto. */
-export function totaisOferta(campanhas: Array<Pick<CampanhaNumeros, "gasto" | "comissao">>): TotaisOferta {
+/**
+ * Gasto somado das campanhas. Comissão da oferta: vendas aprovadas do produto
+ * quando informadas (inclui venda sem `campanhaId`); senão, rollup das campanhas.
+ * ROI confirmado = (comissão − gasto) / gasto.
+ */
+export function totaisOferta(
+  campanhas: Array<Pick<CampanhaNumeros, "gasto" | "comissao">>,
+  comissaoProduto?: number,
+): TotaisOferta {
   const gasto = campanhas.reduce((acc, c) => acc + (c.gasto ?? 0), 0)
-  const comissao = campanhas.reduce((acc, c) => acc + (c.comissao ?? 0), 0)
+  const comissao =
+    comissaoProduto ?? campanhas.reduce((acc, c) => acc + (c.comissao ?? 0), 0)
   return { gasto, comissao, roi: gasto > 0 ? (comissao - gasto) / gasto : null }
+}
+
+export function comissaoAprovadaDasVendas(
+  vendas: Array<{ status: string; valorComissao: { toString(): string } | number | null }>,
+): number {
+  return vendas
+    .filter((v) => v.status === "APROVADA")
+    .reduce((acc, v) => acc + (v.valorComissao == null ? 0 : Number(v.valorComissao)), 0)
 }
 
 /** Parte do gasto da oferta que é da campanha (0–1); null sem gasto na oferta. */

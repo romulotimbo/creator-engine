@@ -155,7 +155,7 @@ ESTUDIO_DATA_DIR=/data/estudio
 N8N_PUBLISH_TOKEN=...          # openssl rand -hex 32 — M2M n8n↔CE
 AFILIADOS_INGEST_TOKEN=...     # M2M ingestão Ads (header X-Ingest-Token)
 AFILIADOS_OFFLINE_TOKEN=...    # CSV de conversões offline
-AFILIADOS_POSTBACK_TOKEN=...   # postback MediaScalers/Everflow (query key)
+AFILIADOS_POSTBACK_TOKEN=...   # postback genérico da landing e fallback MediaScalers (query key)
 PUBLICACAO_DATA_DIR=/data/publicacao
 PUBLICACAO_MEDIA_BASE_URL=https://romulohub.cloud/creator-engine/api/publicacao/media
 ```
@@ -167,7 +167,7 @@ PUBLICACAO_MEDIA_BASE_URL=https://romulohub.cloud/creator-engine/api/publicacao/
 - **Rota pública (sem Authelia):** `PathPrefix(/creator-engine/api/publicacao)` — auth por `X-Publish-Token` (n8n) ou `?token=` (Zernio/mídia)
 - **Rota pública (sem Authelia):** `PathPrefix(/creator-engine/api/afiliados/ingestao)` — router `creator-engine-afiliados-ingestao`, auth por `X-Ingest-Token` (`AFILIADOS_INGEST_TOKEN`). Inclui `POST .../ingestao/ads-snapshot`.
 - **Rota pública (sem Authelia):** `PathPrefix(/creator-engine/api/afiliados/conversoes-offline)` — router `creator-engine-afiliados-offline`, auth por `X-Offline-Token` (`AFILIADOS_OFFLINE_TOKEN`).
-- **Rota pública (sem Authelia):** `PathPrefix(/creator-engine/api/afiliados/postback)` — router `creator-engine-afiliados-postback`, auth por query `key` (`AFILIADOS_POSTBACK_TOKEN`).
+- **Rota pública (sem Authelia):** `PathPrefix(/creator-engine/api/afiliados/postback)` — router `creator-engine-afiliados-postback`, auth por query `key` (`AFILIADOS_POSTBACK_TOKEN`). Cobre o receptor genérico `GET /api/afiliados/postback` (slug do produto) e o fallback `GET .../postback/mediascalers`.
 - **Sem StripPrefix** (basePath do Next cuida do subpath)
 
 **Volumes Docker:**
@@ -379,7 +379,7 @@ Manual → n8n "Aprovar e Enviar" (inativo)
 - `N8N_PUBLISH_TOKEN` (publicação Instagram via n8n)
 - `AFILIADOS_INGEST_TOKEN` (snapshot Google Ads via n8n)
 - `AFILIADOS_OFFLINE_TOKEN` (CSV de conversões offline)
-- `AFILIADOS_POSTBACK_TOKEN` (postback MediaScalers/Everflow)
+- `AFILIADOS_POSTBACK_TOKEN` (postback genérico da landing + fallback MediaScalers/Everflow). Cada `*-postback` de LP usa o mesmo token em `CREATOR_ENGINE_POSTBACK_TOKEN`; contrato em `docs/postback-duplo-landing.md`. Produto novo nasce com postback duplo.
 
 **Secrets (n8n container):**
 
