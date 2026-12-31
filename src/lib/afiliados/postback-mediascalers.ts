@@ -3,6 +3,7 @@ import type { PrismaClient } from "@prisma/client"
 import { tokensIguais } from "@/lib/publicacao"
 import { recomputeCampanhaRollups, recomputeProdutoRollups } from "@/lib/afiliados/rollups"
 import { avaliarRegrasCampanha } from "@/lib/afiliados/regras"
+import { atribuirCampanhaSeOrfa } from "@/lib/afiliados/venda-campanha"
 
 export const POSTBACK_TOKEN_ENV = "AFILIADOS_POSTBACK_TOKEN"
 export const KATORI_GOOGLE_ADS_CUSTOMER_ID = "2543050570"
@@ -160,9 +161,17 @@ export async function processarPostbackMediascalers(
 ): Promise<PostbackProcessResult> {
   const existente = await client.vendaAfiliado.findUnique({
     where: { plataformaAfil_externalId: { plataformaAfil: "MEDIASCALERS", externalId: parsed.txid } },
-    select: { id: true },
+    select: { id: true, campanhaId: true, produtoId: true, contaTrafegoId: true },
   })
-  if (existente) return { status: 200, body: "OK" }
+  if (existente) {
+    const campanhaId = await resolverCampanhaPorGoogleAdsId(
+      client,
+      existente.contaTrafegoId,
+      parsed.campaign,
+    )
+    await atribuirCampanhaSeOrfa(client, existente, campanhaId)
+    return { status: 200, body: "OK" }
+  }
 
   const alvo = await resolverContaProdutoKatori(client)
   if ("error" in alvo) return { status: 422, body: alvo.error }
@@ -192,7 +201,17 @@ export async function processarPostbackMediascalers(
     })
   } catch (e: unknown) {
     const code = (e as { code?: string }).code
-    if (code === "P2002") return { status: 200, body: "OK" }
+    if (code === "P2002") {
+      const raced = await client.vendaAfiliado.findUnique({
+        where: { plataformaAfil_externalId: { plataformaAfil: "MEDIASCALERS", externalId: parsed.txid } },
+        select: { id: true, campanhaId: true, produtoId: true, contaTrafegoId: true },
+      })
+      if (raced) {
+        const tardia = await resolverCampanhaPorGoogleAdsId(client, raced.contaTrafegoId, parsed.campaign)
+        await atribuirCampanhaSeOrfa(client, raced, tardia)
+      }
+      return { status: 200, body: "OK" }
+    }
     throw e
   }
 

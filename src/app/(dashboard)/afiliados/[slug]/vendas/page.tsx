@@ -24,7 +24,7 @@ export default async function VendasPage({ params }: { params: Promise<{ slug: s
     }),
     db.campanha.findMany({
       where: { produtoId: { in: produtoIds } },
-      select: { id: true, nomeCampanhaGoogleAds: true, produto: { select: { nome: true } } },
+      select: { id: true, produtoId: true, nomeCampanhaGoogleAds: true, produto: { select: { nome: true } } },
       orderBy: { updatedAt: "desc" },
     }),
   ])
@@ -36,7 +36,11 @@ export default async function VendasPage({ params }: { params: Promise<{ slug: s
         slug={slug}
         contaTrafegoId={conta.id}
         produtos={conta.produtos.map((v) => v.produto)}
-        campanhas={campanhas.map((c) => ({ id: c.id, label: `${c.nomeCampanhaGoogleAds} · ${c.produto.nome}` }))}
+        campanhas={campanhas.map((c) => ({
+          id: c.id,
+          produtoId: c.produtoId,
+          label: `${c.nomeCampanhaGoogleAds} · ${c.produto.nome}`,
+        }))}
         vendas={vendas.map((v) => ({
           id: v.id,
           data: v.data.toISOString(),

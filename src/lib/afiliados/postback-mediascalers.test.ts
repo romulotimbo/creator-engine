@@ -74,7 +74,17 @@ function makeFakeDb(opts?: {
           return true
         })
       },
-      update: async () => ({}),
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id: string }
+        data: Record<string, unknown>
+      }) => {
+        const row = vendas.find((v) => v.id === where.id)
+        if (row) Object.assign(row, data)
+        return row ?? {}
+      },
     },
     contaTrafego: {
       findFirst: async () => (opts?.conta === undefined ? { id: "conta-katori" } : opts.conta),
@@ -221,6 +231,31 @@ describe("processarPostbackMediascalers", () => {
     const again = await processarPostbackMediascalers(client, parsedValido)
     expect(again.status).toBe(200)
     expect(vendas).toHaveLength(1)
+    expect(vendas[0].campanhaId).toBeNull()
+  })
+
+  it("duplicata com campaign atribui venda órfã da conta Katori", async () => {
+    const { client, vendas } = makeFakeDb()
+    await processarPostbackMediascalers(client, parsedValido)
+    expect(vendas[0].campanhaId).toBeNull()
+    const again = await processarPostbackMediascalers(client, { ...parsedValido, campaign: "24642567531" })
+    expect(again.status).toBe(200)
+    expect(vendas).toHaveLength(1)
+    expect(vendas[0].campanhaId).toBe("camp-ww")
+    expect(recomputeCampanhaRollups).toHaveBeenCalledWith(client, "camp-ww")
+    expect(recomputeProdutoRollups).toHaveBeenCalledWith(client, "prod-katori")
+    expect(avaliarRegrasCampanha).toHaveBeenCalledWith(client, "camp-ww")
+  })
+
+  it("duplicata não troca campanha já vinculada", async () => {
+    const { client, vendas } = makeFakeDb()
+    await processarPostbackMediascalers(client, { ...parsedValido, campaign: "24642567531" })
+    vi.mocked(recomputeCampanhaRollups).mockClear()
+    const again = await processarPostbackMediascalers(client, { ...parsedValido, campaign: "999" })
+    expect(again.status).toBe(200)
+    expect(vendas).toHaveLength(1)
+    expect(vendas[0].campanhaId).toBe("camp-ww")
+    expect(recomputeCampanhaRollups).not.toHaveBeenCalled()
   })
 
   it("placeholder de gclid grava venda sem identificador", async () => {

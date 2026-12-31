@@ -3,6 +3,7 @@
 Copiar para o diretório do *-postback da landing junto com app.py.
 Env: CREATOR_ENGINE_POSTBACK_URL, CREATOR_ENGINE_POSTBACK_TOKEN, CREATOR_ENGINE_PRODUTO_SLUG.
 Não logar a URL nem o query param key.
+`campaign` entra no payload, fica no JSON de `ce_pending` e o retry reenvia o mesmo valor.
 """
 
 from __future__ import annotations
@@ -66,6 +67,7 @@ def _payload(
     if cta:
         body["cta"] = cta
     if campaign:
+        # Retry relê este JSON: sem persistir campaign a atribuição tardia se perde.
         body["campaign"] = campaign
     if data:
         body["data"] = data

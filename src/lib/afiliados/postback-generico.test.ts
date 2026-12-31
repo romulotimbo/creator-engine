@@ -114,7 +114,17 @@ function makeFakeDb(opts?: {
           return true
         })
       },
-      update: async () => ({}),
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id: string }
+        data: Record<string, unknown>
+      }) => {
+        const row = vendas.find((v) => v.id === where.id)
+        if (row) Object.assign(row, data)
+        return row ?? {}
+      },
     },
     produtoAfiliado: {
       findUnique: async ({ where }: { where: { slug?: string; id?: string } }) => {
@@ -291,6 +301,40 @@ describe("processarPostbackGenerico", () => {
     const again = await processarPostbackGenerico(client, parsedMelara)
     expect(again.status).toBe(200)
     expect(vendas).toHaveLength(1)
+    expect(vendas[0].campanhaId).toBeNull()
+  })
+
+  it("duplicata com campaign atribui venda órfã e recalcula rollup", async () => {
+    const { client, vendas } = makeFakeDb()
+    await processarPostbackGenerico(client, parsedMelara)
+    expect(vendas[0].campanhaId).toBeNull()
+    const again = await processarPostbackGenerico(client, { ...parsedMelara, campaign: "24673433945" })
+    expect(again.status).toBe(200)
+    expect(vendas).toHaveLength(1)
+    expect(vendas[0].campanhaId).toBe("camp-melara")
+    expect(recomputeCampanhaRollups).toHaveBeenCalledWith(client, "camp-melara")
+    expect(recomputeProdutoRollups).toHaveBeenCalledWith(client, "prod-melara")
+    expect(avaliarRegrasCampanha).toHaveBeenCalledWith(client, "camp-melara")
+  })
+
+  it("duplicata não troca campanha já vinculada", async () => {
+    const { client, vendas } = makeFakeDb()
+    await processarPostbackGenerico(client, { ...parsedMelara, campaign: "24673433945" })
+    vi.mocked(recomputeCampanhaRollups).mockClear()
+    const again = await processarPostbackGenerico(client, { ...parsedMelara, campaign: "24642567531" })
+    expect(again.status).toBe(200)
+    expect(vendas).toHaveLength(1)
+    expect(vendas[0].campanhaId).toBe("camp-melara")
+    expect(recomputeCampanhaRollups).not.toHaveBeenCalled()
+  })
+
+  it("duplicata com campaign sem casamento mantém campanhaId nulo", async () => {
+    const { client, vendas } = makeFakeDb()
+    await processarPostbackGenerico(client, parsedMelara)
+    const again = await processarPostbackGenerico(client, { ...parsedMelara, campaign: "999" })
+    expect(again.status).toBe(200)
+    expect(vendas).toHaveLength(1)
+    expect(vendas[0].campanhaId).toBeNull()
   })
 
   it("campaign igual ao googleAdsCampaignId do produto atribui e recalcula rollup", async () => {

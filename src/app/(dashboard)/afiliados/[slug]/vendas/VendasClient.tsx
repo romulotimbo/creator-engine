@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/primitives"
 
 type ProdutoOpt = { id: string; nome: string; plataformaAfil: string }
-type CampanhaOpt = { id: string; label: string }
+type CampanhaOpt = { id: string; produtoId: string; label: string }
 
 type Venda = {
   id: string
@@ -133,6 +133,15 @@ export default function VendasClient({
       body: JSON.stringify({ campanhaId }),
     })
     if (res.ok) router.refresh()
+    else {
+      const b = await res.json().catch(() => ({}))
+      alert(typeof b.error === "string" ? b.error : "Falha ao vincular campanha")
+    }
+  }
+
+  function campanhasDaVenda(v: Venda) {
+    if (!v.produto?.id) return campanhas
+    return campanhas.filter((c) => c.produtoId === v.produto?.id)
   }
 
   return (
@@ -184,7 +193,7 @@ export default function VendasClient({
                         style={{ fontSize: 12, padding: "2px 6px" }}
                       >
                         <option value="">Vincular…</option>
-                        {campanhas.map((c) => (
+                        {campanhasDaVenda(v).map((c) => (
                           <option key={c.id} value={c.id}>{c.label}</option>
                         ))}
                       </Select>

@@ -2,8 +2,8 @@ import { NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { vendaUpdateSchema, decimalNum } from "@/lib/afiliados"
-import { resolveCampanhaId } from "@/lib/afiliados/venda-campanha"
-import { recomputeCampanhaRollups } from "@/lib/afiliados/rollups"
+import { assertCampanhaDaVenda, resolveCampanhaId } from "@/lib/afiliados/venda-campanha"
+import { recomputeCampanhaRollups, recomputeProdutoRollups } from "@/lib/afiliados/rollups"
 import { avaliarRegrasCampanha } from "@/lib/afiliados/regras"
 
 type Params = { params: Promise<{ id: string }> }
@@ -56,6 +56,16 @@ export async function PUT(req: Request, { params }: Params) {
       novoCampanhaId = await resolveCampanhaId(db, { valorIdentificador: body.valorIdentificador })
     }
 
+    if (novoCampanhaId && novoCampanhaId !== existing.campanhaId) {
+      const produtoDaVenda = body.produtoId !== undefined ? body.produtoId || null : existing.produtoId
+      const checagem = await assertCampanhaDaVenda(db, {
+        campanhaId: novoCampanhaId,
+        produtoId: produtoDaVenda,
+        contaTrafegoId: existing.contaTrafegoId,
+      })
+      if (!checagem.ok) return NextResponse.json({ error: checagem.error }, { status: 422 })
+    }
+
     const updated = await db.vendaAfiliado.update({
       where: { id },
       data: {
@@ -80,6 +90,14 @@ export async function PUT(req: Request, { params }: Params) {
     for (const campanhaId of campanhasAfetadas) {
       await recomputeCampanhaRollups(db, campanhaId)
       await avaliarRegrasCampanha(db, campanhaId)
+    }
+    const produtosAfetados = new Set(
+      [existing.produtoId, updated.produtoId].filter(Boolean) as string[],
+    )
+    if (campanhasAfetadas.size > 0) {
+      for (const produtoId of produtosAfetados) {
+        await recomputeProdutoRollups(db, produtoId)
+      }
     }
 
     return NextResponse.json(serialize(updated))

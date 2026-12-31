@@ -427,7 +427,12 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   `statusUploadAds=ENVIADA`) idempotente por `(plataformaAfil, txid)`.
   `campaign` casa `Campanha.googleAdsCampaignId` do mesmo produto; sem
   casamento a venda entra sem campanha e a oferta mesmo assim soma a comissão.
-  Env da landing: `CREATOR_ENGINE_POSTBACK_URL`, `CREATOR_ENGINE_POSTBACK_TOKEN`,
+  Reenvio do mesmo `txid` continua 200 sem segunda venda; se a venda ainda
+  estiver sem `campanhaId` e o reenvio trouxer `campaign` casável, o receptor
+  atribui e recalcula rollup/regras, sem sobrescrever atribuição já gravada.
+  O `script.js` da LP grava `sub3` a partir de `gad_campaignid`/`campaignid`;
+  a URL de postback da rede ecoa `{sub3}`; o `*-postback` persiste e encaminha
+  `campaign`. Env da landing: `CREATOR_ENGINE_POSTBACK_URL`, `CREATOR_ENGINE_POSTBACK_TOKEN`,
   `CREATOR_ENGINE_PRODUTO_SLUG`. Falha do CE não muda o HTTP da rede. Guia:
   `docs/postback-duplo-landing.md`. Produto novo nasce com postback duplo e
   **não** ganha rota nova no Creator Engine.
@@ -438,15 +443,17 @@ confirmada pela rede) é a fonte de verdade de ROI que decide — não mais
   `plataformaAfil=MEDIASCALERS`, `statusUploadAds=ENVIADA`) idempotente por
   `txid`. Conta fixa `googleAdsCustomerId=2543050570`. `campaign` casa
   `Campanha.googleAdsCampaignId`; sem casamento a venda entra sem campanha.
+  Reenvio com `campaign` casável atribui venda MediaScalers ainda sem
+  `campanhaId`, sem duplicar a linha e sem sobrescrever atribuição existente.
   URL do segundo postback (Specific na oferta Katori, Conversion; o da landing
   não muda):
   `https://romulohub.cloud/creator-engine/api/afiliados/postback/mediascalers?gclid={sub1}&txid={transaction_id}&payout={payout_amount}&currency=USD&cta={sub2}&campaign={sub3}&key=TOKEN`
   — usar `{payout_amount}`, nunca `{payout}`. Reenvio da venda de 20/12/2026
   exige `data=2026-12-20T22:03:00Z`. A landing da Katori também encaminha ao
   receptor genérico; o mesmo `txid` não duplica. Atribuição automática nas
-  vendas futuras depende do sufixo `campaignid={campaignid}` nas campanhas, do
-  `script.js` gravar o id e da landing ecoar em `campaign`; até lá a atribuição
-  é manual.
+  vendas futuras depende do `script.js` gravar `sub3`, da rede ecoar `{sub3}`
+  e da landing encaminhar `campaign`; o Google já envia `gad_campaignid`.
+  Vínculo manual continua na tela de vendas da conta e na aba Vendas da oferta.
 - **Rotas M2M sem Authelia na borda:** `/api/afiliados/ingestao`,
   `/api/afiliados/conversoes-offline/*` e `/api/afiliados/postback/*` têm router
   Traefik próprio em `docker-compose.prod.yml`

@@ -6,7 +6,6 @@ import {
   STATUS_DECISAO_LABELS,
   STATUS_OPERACIONAL_LABELS,
   STATUS_PRODUTO_LABELS,
-  STATUS_VENDA_LABELS,
   MOTIVO_ENCERRAMENTO_LABELS,
   TIPO_BRIDGE_LABELS,
 } from "@/lib/afiliados"
@@ -20,6 +19,7 @@ import { usd, pct, corRoi, dataPainel } from "@/components/afiliados/painel-form
 import FilaClient from "../../fila/FilaClient"
 import SopsOfertaClient from "./SopsOfertaClient"
 import { OfertaFichaBotao } from "./OfertaFichaAcoes"
+import VendasOfertaClient from "./VendasOfertaClient"
 import { abaDaOferta } from "@/lib/afiliados/oferta-capsula"
 
 export const dynamic = "force-dynamic"
@@ -219,32 +219,17 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
             <p>Nenhuma venda registrada.</p>
           </EmptyState>
         ) : (
-          <Surface className="ce-ofertas-scroll">
-            <table className="ce-ofertas-table" data-estatica="true">
-              <thead>
-                <tr>
-                  <th scope="col">Data</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Campanha</th>
-                  <th scope="col" data-num="true">Venda</th>
-                  <th scope="col" data-num="true">Comissão</th>
-                </tr>
-              </thead>
-              <tbody>
-                {vendas.map((v) => (
-                  <tr key={v.id}>
-                    <td data-num="true" style={{ textAlign: "left" }}>{dia(v.data)}</td>
-                    <td>{STATUS_VENDA_LABELS[v.status]}</td>
-                    <td>
-                      {v.campanhaId ? nomeCampanha.get(v.campanhaId) ?? v.campanhaId : <Badge variant="warning">sem campanha</Badge>}
-                    </td>
-                    <td data-num="true">{usd(n(v.valorVenda))}</td>
-                    <td data-num="true">{usd(n(v.valorComissao))}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Surface>
+          <VendasOfertaClient
+            campanhas={campanhas.map((c) => ({ id: c.id, nome: c.nomeCampanhaGoogleAds }))}
+            vendas={vendas.map((v) => ({
+              id: v.id,
+              data: v.data.toISOString(),
+              status: v.status,
+              campanhaId: v.campanhaId,
+              valorVenda: n(v.valorVenda) ?? 0,
+              valorComissao: n(v.valorComissao) ?? 0,
+            }))}
+          />
         ))}
 
       {aba === "decisoes" && (

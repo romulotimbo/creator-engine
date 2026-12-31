@@ -1,6 +1,7 @@
 import type { PlataformaAfiliado, PrismaClient } from "@prisma/client"
 import { recomputeCampanhaRollups, recomputeProdutoRollups } from "@/lib/afiliados/rollups"
 import { avaliarRegrasCampanha } from "@/lib/afiliados/regras"
+import { atribuirCampanhaSeOrfa } from "@/lib/afiliados/venda-campanha"
 import { assertPostbackKey, POSTBACK_TOKEN_ENV } from "@/lib/afiliados/postback-mediascalers"
 
 export { assertPostbackKey, POSTBACK_TOKEN_ENV }
@@ -163,11 +164,14 @@ export async function processarPostbackGenerico(
     where: {
       plataformaAfil_externalId: { plataformaAfil: produto.plataformaAfil, externalId: parsed.txid },
     },
-    select: { id: true },
+    select: { id: true, campanhaId: true, produtoId: true },
   })
-  if (existente) return { status: 200, body: "OK" }
-
   const campanha = await resolverCampanhaDoProduto(client, produto.id, parsed.campaign)
+  if (existente) {
+    await atribuirCampanhaSeOrfa(client, existente, campanha?.id ?? null)
+    return { status: 200, body: "OK" }
+  }
+
   const contaTrafegoId = await resolverContaDoProduto(client, produto.id, campanha?.contaTrafegoId ?? null)
   if (!contaTrafegoId) return { status: 422, body: "conta de tráfego do produto não encontrada" }
 
@@ -196,7 +200,16 @@ export async function processarPostbackGenerico(
     })
   } catch (e: unknown) {
     const code = (e as { code?: string }).code
-    if (code === "P2002") return { status: 200, body: "OK" }
+    if (code === "P2002") {
+      const raced = await client.vendaAfiliado.findUnique({
+        where: {
+          plataformaAfil_externalId: { plataformaAfil: produto.plataformaAfil, externalId: parsed.txid },
+        },
+        select: { id: true, campanhaId: true, produtoId: true },
+      })
+      if (raced) await atribuirCampanhaSeOrfa(client, raced, campanhaId)
+      return { status: 200, body: "OK" }
+    }
     throw e
   }
 
