@@ -24,7 +24,7 @@ import { abaDaOferta } from "@/lib/afiliados/oferta-capsula"
 
 export const dynamic = "force-dynamic"
 
-type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }
+type Params = { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; campanha?: string }> }
 
 const n = (v: { toString(): string } | number | null | undefined) => (v == null ? null : decimalNum(v))
 const dia = (d: Date | null | undefined) => (d ? dataPainel(d.toISOString()) : "—")
@@ -47,7 +47,8 @@ function Grade({ children }: { children: React.ReactNode }) {
 /** Conteúdo da aba da oferta; cabeçalho, números e abas vêm do layout (cápsula). */
 export default async function OfertaFichaPage({ params, searchParams }: Params) {
   const { id } = await params
-  const abaParam = (await searchParams).aba
+  const sp = await searchParams
+  const abaParam = sp.aba
   const aba = abaDaOferta(abaParam)
 
   const canonico = await resolverOfertaId(id)
@@ -254,6 +255,14 @@ export default async function OfertaFichaPage({ params, searchParams }: Params) 
           {...await carregarSopsDaOferta(db, {
             ofertaDecisaoId: oferta?.id ?? null,
             produtoId: produto?.id ?? null,
+            campanhaId: (() => {
+              const pedido = sp.campanha
+              if (pedido && campanhas.some((c) => c.id === pedido)) return pedido
+              const alvos = [...new Set(abertos.filter((i) => i.tipoAlvo === "CAMPANHA").map((i) => i.alvoId))]
+              if (alvos.length === 1) return alvos[0]
+              if (campanhas.length === 1) return campanhas[0].id
+              return null
+            })(),
             fase,
             regrasAbertas: abertos.map((i) => i.regra),
           })}

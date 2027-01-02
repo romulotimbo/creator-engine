@@ -2,6 +2,8 @@ import { db } from "@/lib/db"
 import { PageHeader } from "@/components/ui/primitives"
 import { AfiliadosMainNav } from "@/components/afiliados/afiliados-main-nav"
 import { despertarFilaAdiada } from "@/lib/afiliados/fila"
+import { reavaliarCampanhasTestando } from "@/lib/afiliados/regras"
+import { urlSopsOferta } from "@/lib/afiliados/urls"
 import FilaClient from "./FilaClient"
 import { sopParaRegra } from "@/lib/sops/gatilho"
 
@@ -9,6 +11,7 @@ const PRIORIDADE_ORDEM: Record<string, number> = { ALTA: 0, MEDIA: 1, BAIXA: 2 }
 
 export default async function FilaPage() {
   await despertarFilaAdiada(db)
+  await reavaliarCampanhasTestando(db)
   const itens = await db.itemFila.findMany({
     where: { status: "ABERTO" },
     orderBy: { createdAt: "desc" },
@@ -58,7 +61,12 @@ export default async function FilaPage() {
           sop: (() => {
             const sop = sopParaRegra(sops, i.regra)
             const oferta = ofertaDoAlvo.get(i.alvoId)
-            return sop && oferta ? { titulo: sop.titulo, href: `/afiliados/ofertas/${oferta}?aba=sops` } : null
+            return sop && oferta
+              ? {
+                  titulo: sop.titulo,
+                  href: urlSopsOferta(oferta, i.tipoAlvo === "CAMPANHA" ? i.alvoId : null),
+                }
+              : null
           })(),
         }))}
       />

@@ -10,7 +10,6 @@ const base = {
   agora,
   horasMinimas: 48,
   cliquesMin: 5,
-  ultimaAcao: null,
   cpaAlvoAtual: null,
   cpaAlvoBreakeven: null,
 }
@@ -59,16 +58,15 @@ describe("avaliarSemTracao", () => {
     expect(r).toEqual({ disparar: false, motivo: "cedo_demais" })
   })
 
-  it("ciclo de 24h depois de ajuste", () => {
+  it("ajuste recente não impede o disparo — a folga de 24h saiu da regra", () => {
     const r = avaliarSemTracao({
       ...base,
-      ultimaAcao: new Date("2026-12-11T01:00:00Z"),
       snapshots: [
         { dataSnapshot: d("2026-12-09"), impressoes: 0, cliques: 0 },
         { dataSnapshot: d("2026-12-10"), impressoes: 0, cliques: 0 },
       ],
     })
-    expect(r).toEqual({ disparar: false, motivo: "ciclo_24h" })
+    expect(r.disparar).toBe(true)
   })
 
   it("sinaliza breakeven atingido", () => {

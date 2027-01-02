@@ -26,7 +26,7 @@ export const PRIORIDADE_FILA_LABELS: Record<string, string> = {
 /** Estados terminais — regra pode gerar novo item para o mesmo alvo depois disso. */
 export const STATUS_ITEM_FILA_TERMINAIS = ["APLICADO", "DISPENSADO", "EXPIRADO"] as const
 
-/** Adiar esconde o item da fila ativa por 48 horas corridas, contadas no servidor. */
+/** Adiar de oferta (Radar) esconde o item da fila ativa por 48 horas corridas. Item de campanha não usa este prazo. */
 export const PRAZO_ADIAR_MS = 48 * 60 * 60 * 1000
 
 export function adiadoAteDesde(agora: Date): Date {
@@ -34,7 +34,8 @@ export function adiadoAteDesde(agora: Date): Date {
 }
 
 /**
- * Promove a ABERTO todo ADIADO sem prazo ou com prazo já vencido.
+ * Promove a ABERTO todo ADIADO de oferta sem prazo ou com prazo já vencido.
+ * Item de campanha permanece ADIADO até a próxima leitura de gasto/venda.
  * Chamado no início de cada leitura da fila ativa — não há cron.
  */
 export async function despertarFilaAdiada(
@@ -49,6 +50,7 @@ export async function despertarFilaAdiada(
   await client.itemFila.updateMany({
     where: {
       status: "ADIADO",
+      tipoAlvo: "OFERTA",
       OR: [{ adiadoAte: null }, { adiadoAte: { lte: now } }],
     },
     data: { status: "ABERTO", adiadoAte: null },
@@ -110,8 +112,8 @@ const ajusteConfirmSchema = z.object({
  * Ação do operador sobre um ItemFila: confirmar (→ APLICADO, opcionalmente
  * criando um ou mais `AjusteCampanha` com o(s) valor(es) real(is) aplicado(s)
  * — um item que empacota geo+dispositivo pode gerar um ajuste por segmento
- * confirmado, todos referenciando o mesmo `itemFilaId`), adiar (→ ADIADO por
- * 48h, prazo calculado no servidor) ou dispensar (→ DISPENSADO). O formato
+ * confirmado, todos referenciando o mesmo `itemFilaId`), adiar (campanha:
+ * oculto até a próxima leitura; oferta: 48h) ou dispensar (→ DISPENSADO). O formato
  * singular (`tipoAjuste`/`valorAplicado`)
  * é açúcar sintático para `ajustes: [um item]` — o backend sempre trabalha
  * com a lista.

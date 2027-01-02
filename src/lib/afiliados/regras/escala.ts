@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client"
 import { decimalNum } from "@/lib/afiliados"
-import { criarItemFilaComDedup } from "@/lib/afiliados/fila"
+import { sincronizarItemRegraCampanha } from "@/lib/afiliados/fila-ciclo"
 import { getLimiar } from "@/lib/afiliados/limiares"
 
 /**
@@ -44,14 +44,15 @@ export async function avaliarRegraEscala(client: PrismaClient, campanhaId: strin
   ])
   const roiReal = campanha.roiReal != null ? decimalNum(campanha.roiReal) : null
 
-  if (!avaliarGatilhoEscala({ numVendasAprovadas, roiReal, volumeMinimo, roiMinimoFolga })) return
-
-  await criarItemFilaComDedup(client, {
-    tipoAlvo: "CAMPANHA",
-    alvoId: campanhaId,
+  const dispara = avaliarGatilhoEscala({ numVendasAprovadas, roiReal, volumeMinimo, roiMinimoFolga })
+  await sincronizarItemRegraCampanha(client, {
+    campanhaId,
     regra: REGRA_ESCALA_GATILHO,
+    condicao: dispara,
     prioridade: "ALTA",
-    resumo: `Gatilho de escala: ${numVendasAprovadas} venda(s) aprovada(s), ROI ${(roiReal! * 100).toFixed(1)}% com folga real sobre breakeven — promover para ESCALANDO?`,
-    evidencia: { numVendasAprovadas, roiReal, volumeMinimo, roiMinimoFolga },
+    resumo: dispara
+      ? `Gatilho de escala: ${numVendasAprovadas} venda(s) aprovada(s), ROI ${(roiReal! * 100).toFixed(1)}% com folga real sobre breakeven — promover para ESCALANDO?`
+      : undefined,
+    evidencia: dispara ? { numVendasAprovadas, roiReal, volumeMinimo, roiMinimoFolga } : undefined,
   })
 }

@@ -110,10 +110,21 @@ function makeFakeDb(opts: {
   moedaCampanha?: string | null
   currencyCode?: string | null
   ptaxVenda?: number | null
+  vendasNaCampanha?: number
 }) {
-  const itens: Array<{ id: string; regra: string; tipoAlvo: string; alvoId: string; prioridade: string; status: string }> = []
+  const itens: Array<{
+    id: string
+    regra: string
+    tipoAlvo: string
+    alvoId: string
+    prioridade: string
+    status: string
+    episodioEncerradoEm?: Date | null
+    resolvidoEm?: Date | null
+  }> = []
   let nextId = 1
   const gasto = opts.gastoTotalAcumulado
+  const estado = { vendasNaCampanha: opts.vendasNaCampanha ?? 0 }
   const client = {
     campanha: {
       findUnique: async () => ({
@@ -125,6 +136,13 @@ function makeFakeDb(opts: {
         contaTrafego: { currencyCode: opts.currencyCode ?? "USD" },
         snapshots: [{ checkoutsCount: opts.checkoutsCount, gasto, dataSnapshot: new Date("2026-12-18T00:00:00Z") }],
       }),
+    },
+    campanhaSnapshot: {
+      findFirst: async () => ({ updatedAt: new Date("2026-12-18T00:00:00Z") }),
+    },
+    vendaAfiliado: {
+      count: async () => estado.vendasNaCampanha,
+      findFirst: async () => null,
     },
     taxaCambioPtax: {
       findUnique: async () =>
@@ -141,23 +159,48 @@ function makeFakeDb(opts: {
       findFirst: async ({
         where,
       }: {
-        where: { regra: string; tipoAlvo: string; alvoId: string; status: { notIn: string[] } }
+        where: {
+          regra: string
+          tipoAlvo?: string
+          alvoId: string
+          status?: string | { notIn: string[] }
+          episodioEncerradoEm?: null
+        }
       }) =>
-        itens.find(
-          (i) =>
-            i.regra === where.regra &&
-            i.tipoAlvo === where.tipoAlvo &&
-            i.alvoId === where.alvoId &&
-            !where.status.notIn.includes(i.status),
-        ) ?? null,
+        itens.find((i) => {
+          if (i.regra !== where.regra || i.alvoId !== where.alvoId) return false
+          if (where.tipoAlvo && i.tipoAlvo !== where.tipoAlvo) return false
+          if (typeof where.status === "string" && i.status !== where.status) return false
+          if (where.status && typeof where.status === "object" && where.status.notIn.includes(i.status)) return false
+          if (where.episodioEncerradoEm === null && i.episodioEncerradoEm != null) return false
+          return true
+        }) ?? null,
       create: async ({ data }: { data: Record<string, unknown> }) => {
-        const item = { id: `i${nextId++}`, status: "ABERTO", ...data } as (typeof itens)[number]
+        const item = { id: `i${nextId++}`, status: "ABERTO", episodioEncerradoEm: null, ...data } as (typeof itens)[number]
         itens.push(item)
         return item
       },
+      update: async ({ where: { id }, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+        const item = itens.find((i) => i.id === id)
+        if (item) Object.assign(item, data)
+        return item
+      },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: { regra: string; alvoId: string; status: { in: string[] } }
+        data: Record<string, unknown>
+      }) => {
+        for (const item of itens) {
+          if (item.regra === where.regra && item.alvoId === where.alvoId && where.status.in.includes(item.status)) {
+            Object.assign(item, data)
+          }
+        }
+      },
     },
   }
-  return { client: client as unknown as PrismaClient, itens }
+  return { client: client as unknown as PrismaClient, itens, estado }
 }
 
 describe("avaliarRegraTesteCampanha (trigger)", () => {
@@ -240,5 +283,47 @@ describe("avaliarRegraTesteCampanha (trigger)", () => {
     await avaliarRegraTesteCampanha(client, "c1")
     expect(itens.filter((i) => i.regra === "teste.tetoComissao")).toHaveLength(0)
     expect(itens.filter((i) => i.regra === "teste.alertaFaixaAlta")).toHaveLength(0)
+  })
+
+  it("Melara com duas vendas e gasto US$ 78,41 não gera teto", async () => {
+    const { client, itens } = makeFakeDb({
+      campanhaId: "c1",
+      status: "TESTANDO",
+      comissaoValor: 54,
+      gastoTotalAcumulado: 78.41,
+      checkoutsCount: null,
+      vendasNaCampanha: 2,
+    })
+    await avaliarRegraTesteCampanha(client, "c1")
+    expect(itens.filter((i) => i.regra === "teste.tetoComissao")).toHaveLength(0)
+  })
+
+  it("teto sem venda continua gerando mesmo com checkoutsCount nulo", async () => {
+    const { client, itens } = makeFakeDb({
+      campanhaId: "c1",
+      status: "TESTANDO",
+      comissaoValor: 54,
+      gastoTotalAcumulado: 78.41,
+      checkoutsCount: null,
+      vendasNaCampanha: 0,
+    })
+    await avaliarRegraTesteCampanha(client, "c1")
+    expect(itens.filter((i) => i.regra === "teste.tetoComissao")).toHaveLength(1)
+  })
+
+  it("venda posterior expira item de teto aberto", async () => {
+    const fake = makeFakeDb({
+      campanhaId: "c1",
+      status: "TESTANDO",
+      comissaoValor: 54,
+      gastoTotalAcumulado: 78.41,
+      checkoutsCount: null,
+      vendasNaCampanha: 0,
+    })
+    await avaliarRegraTesteCampanha(fake.client, "c1")
+    expect(fake.itens[0].status).toBe("ABERTO")
+    fake.estado.vendasNaCampanha = 1
+    await avaliarRegraTesteCampanha(fake.client, "c1")
+    expect(fake.itens[0].status).toBe("EXPIRADO")
   })
 })

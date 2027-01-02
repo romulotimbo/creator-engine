@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client"
 import { decimalNum } from "@/lib/afiliados"
-import { criarItemFilaComDedup } from "@/lib/afiliados/fila"
+import { sincronizarItemRegraCampanha } from "@/lib/afiliados/fila-ciclo"
 import { getLimiar } from "@/lib/afiliados/limiares"
 
 /**
@@ -15,8 +15,7 @@ import { getLimiar } from "@/lib/afiliados/limiares"
  * - Ingestão parada não é campanha travada: exige snapshot de pelo menos 2
  *   dos últimos 3 dias (o zero materializado pela ingestão é zero real do
  *   Ads; a ausência de linha não é).
- * - Ciclo de 24h: depois de um item resolvido ou de um ajuste registrado, só
- *   volta a disparar 24h depois (o SOP sobe CPA/orçamento 5–10% a cada 24h).
+ * - Repetição: Adiar/SOP calam até a próxima leitura; Dispensar segura o episódio.
  * - Teto no breakeven: com CPA alvo já ≥ `cpaAlvoBreakeven`, o item pede
  *   para não aumentar o CPA e seguir o fim do SOP 5 (duplicar, outra conta,
  *   Maximizar Cliques ou encerrar). Não sugere troca de página.
@@ -39,7 +38,7 @@ export const REGRA_SEM_TRACAO = "teste.semTracao"
 const DIA_MS = 24 * 60 * 60 * 1000
 
 export type AvaliacaoSemTracao =
-  | { disparar: false; motivo: "fora_de_teste" | "cedo_demais" | "sem_dados_recentes" | "com_tracao" | "ciclo_24h" }
+  | { disparar: false; motivo: "fora_de_teste" | "cedo_demais" | "sem_dados_recentes" | "com_tracao" }
   | { disparar: true; impressoes: number; cliques: number; noBreakeven: boolean }
 
 export function avaliarSemTracao(input: {
@@ -49,7 +48,6 @@ export function avaliarSemTracao(input: {
   horasMinimas: number
   cliquesMin: number
   snapshots: Array<{ dataSnapshot: Date; impressoes: number | null; cliques: number | null }>
-  ultimaAcao: Date | null
   cpaAlvoAtual: number | null
   cpaAlvoBreakeven: number | null
 }): AvaliacaoSemTracao {
@@ -68,10 +66,6 @@ export function avaliarSemTracao(input: {
   const impressoes = recentes.reduce((acc, s) => acc + (s.impressoes ?? 0), 0)
   const cliques = recentes.reduce((acc, s) => acc + (s.cliques ?? 0), 0)
   if (impressoes > 0 && cliques >= input.cliquesMin) return { disparar: false, motivo: "com_tracao" }
-
-  if (input.ultimaAcao && input.agora.getTime() - input.ultimaAcao.getTime() < DIA_MS) {
-    return { disparar: false, motivo: "ciclo_24h" }
-  }
 
   const noBreakeven =
     input.cpaAlvoAtual != null && input.cpaAlvoBreakeven != null && input.cpaAlvoAtual >= input.cpaAlvoBreakeven
@@ -99,21 +93,13 @@ export async function avaliarRegraSemTracao(
       ajustes: { orderBy: { data: "desc" }, take: 5, select: { tipo: true, valorNovo: true, data: true } },
     },
   })
-  if (!campanha || campanha.status !== "TESTANDO") return
+  if (!campanha || campanha.status !== "TESTANDO" || !campanha.produto) return
 
-  const [horasMinimas, cliquesMin, ultimoItem] = await Promise.all([
+  const [horasMinimas, cliquesMin] = await Promise.all([
     getLimiar(client, "teste.semTracao.horasMinimas", { produtoId: campanha.produtoId }),
     getLimiar(client, "teste.semTracao.cliquesMin", { produtoId: campanha.produtoId }),
-    client.itemFila.findFirst({
-      where: { tipoAlvo: "CAMPANHA", alvoId: campanhaId, regra: REGRA_SEM_TRACAO, resolvidoEm: { not: null } },
-      orderBy: { resolvidoEm: "desc" },
-      select: { resolvidoEm: true },
-    }),
   ])
 
-  const ultimoAjuste = campanha.ajustes[0]?.data ?? null
-  const candidatos = [ultimoAjuste, ultimoItem?.resolvidoEm ?? null].filter((d): d is Date => !!d)
-  const ultimaAcao = candidatos.length ? new Date(Math.max(...candidatos.map((d) => d.getTime()))) : null
   const cpaAjuste = campanha.ajustes.find((a) => a.tipo === "CPA_ALVO")
 
   const avaliacao = avaliarSemTracao({
@@ -123,24 +109,24 @@ export async function avaliarRegraSemTracao(
     horasMinimas,
     cliquesMin,
     snapshots: campanha.snapshots,
-    ultimaAcao,
     cpaAlvoAtual: cpaAjuste?.valorNovo != null ? decimalNum(cpaAjuste.valorNovo) : null,
     cpaAlvoBreakeven: campanha.produto.cpaAlvoBreakeven != null ? decimalNum(campanha.produto.cpaAlvoBreakeven) : null,
   })
-  if (!avaliacao.disparar) return
 
-  await criarItemFilaComDedup(client, {
-    tipoAlvo: "CAMPANHA",
-    alvoId: campanhaId,
+  await sincronizarItemRegraCampanha(client, {
+    campanhaId,
     regra: REGRA_SEM_TRACAO,
-    prioridade: avaliacao.noBreakeven ? "ALTA" : "MEDIA",
-    resumo: resumoSemTracao(avaliacao),
-    evidencia: {
-      impressoes: avaliacao.impressoes,
-      cliques: avaliacao.cliques,
-      cliquesMin,
-      horasMinimas,
-      noBreakeven: avaliacao.noBreakeven,
-    },
+    condicao: avaliacao.disparar,
+    prioridade: avaliacao.disparar && avaliacao.noBreakeven ? "ALTA" : "MEDIA",
+    resumo: avaliacao.disparar ? resumoSemTracao(avaliacao) : undefined,
+    evidencia: avaliacao.disparar
+      ? {
+          impressoes: avaliacao.impressoes,
+          cliques: avaliacao.cliques,
+          cliquesMin,
+          horasMinimas,
+          noBreakeven: avaliacao.noBreakeven,
+        }
+      : undefined,
   })
 }

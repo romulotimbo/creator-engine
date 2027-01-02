@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { adiadoAteDesde, itemFilaAcaoSchema, STATUS_ITEM_FILA_TERMINAIS, ajustesDaConfirmacao } from "@/lib/afiliados/fila"
+import { silenciarItemCampanhaComoAdiar } from "@/lib/afiliados/fila-ciclo"
 import { REGRA_ESCALA_GATILHO } from "@/lib/afiliados/regras/escala"
 import { mudarStatusCampanha, TransicaoInvalidaError } from "@/lib/afiliados/campanha-status"
 import { avaliarRegrasCampanha } from "@/lib/afiliados/regras"
@@ -24,6 +25,11 @@ export async function PATCH(req: Request, { params }: Params) {
     }
 
     if (acao.acao === "adiar") {
+      if (item.tipoAlvo === "CAMPANHA") {
+        await silenciarItemCampanhaComoAdiar(db, item)
+        const updated = await db.itemFila.findUnique({ where: { id } })
+        return NextResponse.json(updated)
+      }
       const updated = await db.itemFila.update({
         where: { id },
         data: { status: "ADIADO", adiadoAte: adiadoAteDesde(new Date()) },

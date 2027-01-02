@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client"
 import { decimalNum } from "@/lib/afiliados"
 import { despertarFilaAdiada } from "./fila"
+import { reavaliarCampanhasTestando } from "./regras"
 import { faseDaOferta, GRUPOS_FASE, type FaseOferta } from "./oferta-fase"
 import { comissaoAprovadaDasVendas } from "./oferta-capsula"
 
@@ -90,6 +91,7 @@ export async function carregarOfertas(client: PrismaClient): Promise<LinhaOferta
   } as const
 
   await despertarFilaAdiada(client)
+  await reavaliarCampanhasTestando(client)
   const [ofertas, orfaos, itens, vendasAprovadas] = await Promise.all([
     client.ofertaDecisao.findMany({
       select: {

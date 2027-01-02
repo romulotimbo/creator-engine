@@ -16,6 +16,7 @@ const { auth, db } = vi.hoisted(() => {
 vi.mock("@/lib/auth", () => ({ auth: () => auth() }))
 vi.mock("@/lib/db", () => ({ db }))
 vi.mock("@/lib/afiliados/rollups", () => ({ recomputeProdutoRollups: vi.fn() }))
+vi.mock("@/lib/afiliados/regras", () => ({ avaliarRegrasCampanha: vi.fn() }))
 
 import { GET, PATCH } from "@/app/api/afiliados/campanhas/[id]/route"
 import { POST as postCampanha } from "@/app/api/afiliados/produtos/[id]/campanhas/route"

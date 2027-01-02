@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client"
 import { decimalNum } from "@/lib/afiliados"
-import { criarItemFilaComDedup } from "@/lib/afiliados/fila"
+import { sincronizarItemRegraCampanha } from "@/lib/afiliados/fila-ciclo"
 import { getLimiar } from "@/lib/afiliados/limiares"
 import { avaliarRegraTeste, valoresTesteEmUsd } from "./teste"
 import { moedaDoGastoAds } from "@/lib/afiliados/ptax"
@@ -162,7 +162,7 @@ export async function avaliarRegraReteste(client: PrismaClient, campanhaId: stri
     },
   })
   if (!campanha || campanha.status !== "TESTANDO") return
-  if (campanha.produto.comissaoValor == null) return
+  if (!campanha.produto || campanha.produto.comissaoValor == null) return
 
   const moedaGasto = moedaDoGastoAds(campanha.contaTrafego?.currencyCode, campanha.moeda)
   const convertidos = await valoresTesteEmUsd(client, {
@@ -178,15 +178,18 @@ export async function avaliarRegraReteste(client: PrismaClient, campanhaId: stri
   const comissaoValorUsd = convertidos.comissaoUsd
   const gastoAcumuladoUsd = convertidos.gastoUsd
   const teto = avaliarRegraTeste({ comissaoValorUsd, gastoAcumuladoUsd, checkoutsCount: 0 })
-  if (!teto.tetoAtingido) return
-
   const numVendas = await client.vendaAfiliado.count({
     where: { campanhaId, status: { in: ["APROVADA", "PENDENTE"] } },
   })
-  if (numVendas < 1 || numVendas > 3) return
-
   const roiReal = campanha.roiReal != null ? decimalNum(campanha.roiReal) : null
-  if (roiReal == null || roiReal < -0.1 || roiReal > 0.1) return
+  const precondicao =
+    teto.tetoAtingido && numVendas >= 1 && numVendas <= 3 && roiReal != null && roiReal >= -0.1 && roiReal <= 0.1
+
+  if (!precondicao) {
+    await sincronizarItemRegraCampanha(client, { campanhaId, regra: "reteste.reduzirCpa", condicao: false })
+    await sincronizarItemRegraCampanha(client, { campanhaId, regra: "reteste.extensao", condicao: false })
+    return
+  }
 
   // Tendência de busca do produto — usa todas as séries de todos os Termo ligados ao produto.
   const termos = await client.termo.findMany({ where: { produtoId: campanha.produtoId }, select: { id: true } })
@@ -206,10 +209,11 @@ export async function avaliarRegraReteste(client: PrismaClient, campanhaId: stri
   const decisao = decidirReteste(tendencia)
 
   if (decisao.tipo === "REDUZIR_CPA") {
-    await criarItemFilaComDedup(client, {
-      tipoAlvo: "CAMPANHA",
-      alvoId: campanhaId,
+    await sincronizarItemRegraCampanha(client, { campanhaId, regra: "reteste.extensao", condicao: false })
+    await sincronizarItemRegraCampanha(client, {
+      campanhaId,
       regra: "reteste.reduzirCpa",
+      condicao: true,
       prioridade: "MEDIA",
       resumo: `Re-teste: teto batido, 1-3 vendas, ROI empatando — busca em queda, recomenda reduzir CPA alvo em ${decisao.faixaMinPct}-${decisao.faixaMaxPct}%.`,
       evidencia: { tendencia, numVendas, roiReal },
@@ -228,10 +232,11 @@ export async function avaliarRegraReteste(client: PrismaClient, campanhaId: stri
   const folegoJaConsumidoUsd = await folegoConsumidoDaCadeia(client, campanhaId, comissaoValorUsd)
   const extensaoFinalUsd = aplicarFolego({ extensaoCalculadaUsd, tetoPerfilUsd, folegoJaConsumidoUsd })
 
-  await criarItemFilaComDedup(client, {
-    tipoAlvo: "CAMPANHA",
-    alvoId: campanhaId,
+  await sincronizarItemRegraCampanha(client, { campanhaId, regra: "reteste.reduzirCpa", condicao: false })
+  await sincronizarItemRegraCampanha(client, {
+    campanhaId,
     regra: "reteste.extensao",
+    condicao: true,
     prioridade: "MEDIA",
     resumo: `Re-teste: teto batido, 1-3 vendas, ROI empatando — Trends ${tendencia.toLowerCase()}, estender teto em até US$${extensaoFinalUsd.toFixed(2)} (${decisao.comissoesMin}-${decisao.comissoesMax} comissões, sujeito ao fôlego financeiro).`,
     evidencia: { tendencia, numVendas, roiReal, extensaoCalculadaUsd, tetoPerfilUsd, folegoJaConsumidoUsd, extensaoFinalUsd },

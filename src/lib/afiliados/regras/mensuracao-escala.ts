@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client"
 import { decimalNum } from "@/lib/afiliados"
-import { criarItemFilaComDedup } from "@/lib/afiliados/fila"
+import { sincronizarItemRegraCampanha } from "@/lib/afiliados/fila-ciclo"
 import { getLimiar } from "@/lib/afiliados/limiares"
 
 /**
@@ -67,20 +67,25 @@ export async function avaliarMensuracaoMensal(client: PrismaClient, campanhaId: 
   if (!campanha || campanha.status !== "ESCALANDO") return
 
   const mes = mesReferenciaFechado(agora)
+  const regra = `escala.mensuracaoMensal:${mes.chave}`
   const { gasto, receita } = await somaGastoEReceita(client, campanhaId, mes.inicio, mes.fim)
-  if (gasto <= 0) return // sem gasto no mês fechado — nada a diagnosticar
+  if (gasto <= 0) {
+    await sincronizarItemRegraCampanha(client, { campanhaId, regra, condicao: false })
+    return
+  }
 
   const { roi } = calcularRoiJanela(gasto, receita)
   const limiar = await getLimiar(client, "escala.roiMinimoMensal", { produtoId: campanha.produtoId })
-  if (roi == null || roi >= limiar) return
-
-  await criarItemFilaComDedup(client, {
-    tipoAlvo: "CAMPANHA",
-    alvoId: campanhaId,
-    regra: `escala.mensuracaoMensal:${mes.chave}`,
+  const dispara = roi != null && roi < limiar
+  await sincronizarItemRegraCampanha(client, {
+    campanhaId,
+    regra,
+    condicao: dispara,
     prioridade: "ALTA",
-    resumo: `Fechamento de ${mes.chave}: ROI mensal ${(roi * 100).toFixed(1)}% abaixo do limiar de continuidade — diagnóstico keep/kill (Falha de Execução vs. Falha de Mercado).`,
-    evidencia: { mesReferencia: mes.chave, gasto, receita, roi, limiar },
+    resumo: dispara
+      ? `Fechamento de ${mes.chave}: ROI mensal ${(roi! * 100).toFixed(1)}% abaixo do limiar de continuidade — diagnóstico keep/kill (Falha de Execução vs. Falha de Mercado).`
+      : undefined,
+    evidencia: dispara ? { mesReferencia: mes.chave, gasto, receita, roi, limiar } : undefined,
   })
 }
 
@@ -132,7 +137,10 @@ export async function avaliarRegraRitmoAjuste(client: PrismaClient, campanhaId: 
       status: { notIn: ["APLICADO", "DISPENSADO", "EXPIRADO"] },
     },
   })
-  if (recuoAtivo) return
+  if (recuoAtivo) {
+    await sincronizarItemRegraCampanha(client, { campanhaId, regra: "escala.ajuste5a10", condicao: false })
+    return
+  }
 
   const [ultimoAjuste, logEscalada] = await Promise.all([
     client.ajusteCampanha.findFirst({
@@ -147,16 +155,16 @@ export async function avaliarRegraRitmoAjuste(client: PrismaClient, campanhaId: 
     }),
   ])
   const ancora = ultimoAjuste?.data ?? logEscalada?.data
-  if (!ancora) return
-  if (agora.getTime() - ancora.getTime() < 24 * 3_600_000) return
-
-  await criarItemFilaComDedup(client, {
-    tipoAlvo: "CAMPANHA",
-    alvoId: campanhaId,
+  const dispara = !!ancora && agora.getTime() - ancora.getTime() >= 24 * 3_600_000
+  await sincronizarItemRegraCampanha(client, {
+    campanhaId,
     regra: "escala.ajuste5a10",
+    condicao: dispara,
     prioridade: "MEDIA",
-    resumo: "Regra dos 5-10%: subir budget diário e CPA alvo juntos, dentro da faixa de 5% a 10% (otimizar segmentos antes, se ainda não feito).",
-    evidencia: { ancora: ancora.toISOString() },
+    resumo: dispara
+      ? "Regra dos 5-10%: subir budget diário e CPA alvo juntos, dentro da faixa de 5% a 10% (otimizar segmentos antes, se ainda não feito)."
+      : undefined,
+    evidencia: dispara && ancora ? { ancora: ancora.toISOString() } : undefined,
   })
 }
 
@@ -180,6 +188,7 @@ export async function avaliarRegraRecuo(client: PrismaClient, campanhaId: string
 
   const t = ultimoAjuste.data.getTime()
   const posFimNatural = new Date(t + 3 * 86_400_000)
+  const regra = `${REGRA_RECUO_PREFIXO}${ultimoAjuste.id}`
   if (agora.getTime() < posFimNatural.getTime()) return // janela pós-ajuste ainda não fechou
 
   const pre = await somaGastoEReceita(client, campanhaId, new Date(t - 3 * 86_400_000), new Date(t))
@@ -188,14 +197,14 @@ export async function avaliarRegraRecuo(client: PrismaClient, campanhaId: string
   const roiPos = calcularRoiJanela(pos.gasto, pos.receita).roi
 
   const virouNegativo = roiPos != null && roiPos < 0 && !(roiPre != null && roiPre < 0)
-  if (!virouNegativo) return
-
-  await criarItemFilaComDedup(client, {
-    tipoAlvo: "CAMPANHA",
-    alvoId: campanhaId,
-    regra: `${REGRA_RECUO_PREFIXO}${ultimoAjuste.id}`,
+  await sincronizarItemRegraCampanha(client, {
+    campanhaId,
+    regra,
+    condicao: virouNegativo,
     prioridade: "ALTA",
-    resumo: `Recuo: ROI virou negativo nos 3 dias após o ajuste de ${ultimoAjuste.data.toISOString().slice(0, 10)} — desfazer o aumento?`,
-    evidencia: { ajusteId: ultimoAjuste.id, roiPre, roiPos },
+    resumo: virouNegativo
+      ? `Recuo: ROI virou negativo nos 3 dias após o ajuste de ${ultimoAjuste.data.toISOString().slice(0, 10)} — desfazer o aumento?`
+      : undefined,
+    evidencia: virouNegativo ? { ajusteId: ultimoAjuste.id, roiPre, roiPos } : undefined,
   })
 }

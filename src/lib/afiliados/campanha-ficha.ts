@@ -1,6 +1,7 @@
 import { db } from "@/lib/db"
 import { decimalNum } from "@/lib/afiliados"
 import { despertarFilaAdiada } from "@/lib/afiliados/fila"
+import { avaliarRegrasCampanha } from "@/lib/afiliados/regras"
 import { avaliarRitmoEntrega } from "@/lib/afiliados/regras/mensuracao-escala"
 import { gastoDiarioRecente } from "@/lib/afiliados/gasto-acumulado"
 import { DISPOSITIVOS_ACIONAVEIS } from "@/lib/afiliados/regras/segmento"
@@ -35,6 +36,7 @@ export async function carregarFichaCampanha(
   const inicioMes = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1))
 
   await despertarFilaAdiada(db)
+  await avaliarRegrasCampanha(db, id)
   const [campanha, itensFila, segmentosMes, ajustes] = await Promise.all([
     db.campanha.findUnique({
       where: { id },

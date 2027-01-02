@@ -64,6 +64,7 @@ export type ExecucaoView = {
 export type SopsDaOferta = {
   ofertaDecisaoId: string | null
   produtoId: string | null
+  campanhaId: string | null
   fase: string
   valores: Record<string, unknown>
   sops: SopView[]
@@ -79,7 +80,13 @@ function serial(v: unknown): unknown {
 
 export async function carregarSopsDaOferta(
   client: PrismaClient,
-  ctx: { ofertaDecisaoId: string | null; produtoId: string | null; fase: string; regrasAbertas: string[] },
+  ctx: {
+    ofertaDecisaoId: string | null
+    produtoId: string | null
+    campanhaId?: string | null
+    fase: string
+    regrasAbertas: string[]
+  },
 ): Promise<SopsDaOferta> {
   const [sops, oferta, produto, execucoes] = await Promise.all([
     client.sop.findMany({
@@ -133,6 +140,7 @@ export async function carregarSopsDaOferta(
   return {
     ofertaDecisaoId: ctx.ofertaDecisaoId,
     produtoId: ctx.produtoId,
+    campanhaId: ctx.campanhaId ?? null,
     fase: ctx.fase,
     valores,
     sops: views,

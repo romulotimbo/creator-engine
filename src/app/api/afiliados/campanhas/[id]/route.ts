@@ -6,6 +6,7 @@ import { recomputeProdutoRollups } from "@/lib/afiliados/rollups"
 import { avaliarRitmoEntrega } from "@/lib/afiliados/regras/mensuracao-escala"
 import { gastoDiarioRecente } from "@/lib/afiliados/gasto-acumulado"
 import { despertarFilaAdiada } from "@/lib/afiliados/fila"
+import { avaliarRegrasCampanha } from "@/lib/afiliados/regras"
 import {
   aplicarSincronizacaoProduto,
   ReativacaoBloqueadaError,
@@ -44,6 +45,7 @@ export async function GET(_: Request, { params }: Params) {
   if (!campanha) return NextResponse.json({ error: "Campanha não encontrada" }, { status: 404 })
 
   await despertarFilaAdiada(db)
+  await avaliarRegrasCampanha(db, id)
   // ItemFila é referência polimórfica fraca (sem FK) — busca separada por tipoAlvo/alvoId.
   const itensFila = await db.itemFila.findMany({
     where: { tipoAlvo: "CAMPANHA", alvoId: id, status: "ABERTO" },

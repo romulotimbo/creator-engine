@@ -2,6 +2,7 @@ import type { PrismaClient } from "@prisma/client"
 import { decimalNum } from "@/lib/afiliados"
 import { getLimiar } from "./limiares"
 import { despertarFilaAdiada } from "./fila"
+import { urlSopsOferta } from "./urls"
 import { faseDaOferta, faseEhAtiva, type FaseOferta } from "./oferta-fase"
 import { rotinaDoSop, rotinaVencida, sopParaRegra } from "@/lib/sops/gatilho"
 import { todayInSaoPaulo } from "./snapshot"
@@ -562,6 +563,20 @@ export async function carregarPainel(
   for (const p of produtosOrfaos) produtoMoeda.set(p.id, p.moeda)
 
   const campanhaPorId = new Map(campanhas.map((c) => [c.id, c]))
+  const ofertaPorProduto = new Map<string, string>()
+  for (const o of ofertas) {
+    for (const p of o.produtosGerados) ofertaPorProduto.set(p.id, o.id)
+  }
+  for (const p of produtosOrfaos) ofertaPorProduto.set(p.id, p.id)
+
+  function hrefSopDoItem(item: { tipoAlvo: string; alvoId: string; regra: string }): string | null {
+    const sop = sopParaRegra(sopsComGatilho, item.regra)
+    if (!sop) return null
+    if (item.tipoAlvo === "OFERTA") return urlSopsOferta(item.alvoId)
+    const campanha = campanhaPorId.get(item.alvoId)
+    const ofertaId = campanha ? ofertaPorProduto.get(campanha.produtoId) : null
+    return ofertaId ? urlSopsOferta(ofertaId, item.alvoId) : urlSopsOferta(item.alvoId)
+  }
 
   async function gastoUsdNoIntervalo(campanhaId: string, ini: Date, fimInc: Date): Promise<number> {
     const c = campanhaPorId.get(campanhaId)
@@ -796,7 +811,8 @@ export async function carregarPainel(
         createdAt: i.createdAt.toISOString(),
         sop: (() => {
           const sop = sopParaRegra(sopsComGatilho, i.regra)
-          return sop ? { titulo: sop.titulo, href: `/afiliados/ofertas/${u.id}?aba=sops` } : null
+          const href = hrefSopDoItem(i)
+          return sop && href ? { titulo: sop.titulo, href } : null
         })(),
         seloEdicao: i.tipoAlvo === "CAMPANHA" ? seloDaCampanha(i.alvoId) : null,
       })),
@@ -824,7 +840,8 @@ export async function carregarPainel(
       createdAt: i.createdAt.toISOString(),
       sop: (() => {
         const sop = sopParaRegra(sopsComGatilho, i.regra)
-        return sop ? { titulo: sop.titulo, href: "/sops" } : null
+        const href = hrefSopDoItem(i)
+        return sop && href ? { titulo: sop.titulo, href } : null
       })(),
       seloEdicao: i.tipoAlvo === "CAMPANHA" ? seloDaCampanha(i.alvoId) : changeColetado ? null : "Não coletado",
     }))

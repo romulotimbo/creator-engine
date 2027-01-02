@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import { db } from "@/lib/db"
 import { decimalNum } from "@/lib/afiliados"
 import { despertarFilaAdiada } from "@/lib/afiliados/fila"
+import { reavaliarCampanhasTestando } from "@/lib/afiliados/regras"
 import { faseDaOferta } from "@/lib/afiliados/oferta-fase"
 import { comissaoAprovadaDasVendas, totaisOferta, type CampanhaNumeros } from "@/lib/afiliados/oferta-capsula"
 
@@ -52,6 +53,7 @@ export const carregarCapsulaOferta = cache(async (id: string) => {
   const alvoIds = [...campanhaIds, ...(oferta ? [oferta.id] : [])]
 
   await despertarFilaAdiada(db)
+  await reavaliarCampanhasTestando(db)
   const [itensFila, vendasCount, vendasAprovadas] = await Promise.all([
     db.itemFila.findMany({ where: { alvoId: { in: alvoIds } }, orderBy: { createdAt: "desc" } }),
     produto

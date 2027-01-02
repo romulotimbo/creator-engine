@@ -172,7 +172,7 @@ describe("adiadoAteDesde", () => {
 })
 
 describe("despertarFilaAdiada", () => {
-  type Row = { id: string; status: string; adiadoAte: Date | null }
+  type Row = { id: string; status: string; adiadoAte: Date | null; tipoAlvo: string }
 
   function banco(rows: Row[]) {
     return {
@@ -181,11 +181,12 @@ describe("despertarFilaAdiada", () => {
           where,
           data,
         }: {
-          where: { status: string; OR: Array<{ adiadoAte: null } | { adiadoAte: { lte: Date } }> }
+          where: { status: string; tipoAlvo: string; OR: Array<{ adiadoAte: null } | { adiadoAte: { lte: Date } }> }
           data: { status: string; adiadoAte: null }
         }) => {
           for (const row of rows) {
             if (row.status !== where.status) continue
+            if (row.tipoAlvo !== where.tipoAlvo) continue
             const venceu = where.OR.some((clause) =>
               clause.adiadoAte === null
                 ? row.adiadoAte == null
@@ -202,14 +203,15 @@ describe("despertarFilaAdiada", () => {
     }
   }
 
-  it("desperta vencido e sem prazo; futuro permanece ADIADO", async () => {
+  it("desperta vencido e sem prazo de oferta; futuro permanece ADIADO", async () => {
     const now = new Date("2026-12-15T15:00:00.000Z")
     const { itemFila, rows } = banco([
-      { id: "vencido", status: "ADIADO", adiadoAte: new Date("2026-12-15T14:59:00.000Z") },
-      { id: "exato", status: "ADIADO", adiadoAte: now },
-      { id: "sem-prazo", status: "ADIADO", adiadoAte: null },
-      { id: "futuro", status: "ADIADO", adiadoAte: new Date("2026-12-17T15:00:00.000Z") },
-      { id: "aberto", status: "ABERTO", adiadoAte: null },
+      { id: "vencido", status: "ADIADO", adiadoAte: new Date("2026-12-15T14:59:00.000Z"), tipoAlvo: "OFERTA" },
+      { id: "exato", status: "ADIADO", adiadoAte: now, tipoAlvo: "OFERTA" },
+      { id: "sem-prazo", status: "ADIADO", adiadoAte: null, tipoAlvo: "OFERTA" },
+      { id: "futuro", status: "ADIADO", adiadoAte: new Date("2026-12-17T15:00:00.000Z"), tipoAlvo: "OFERTA" },
+      { id: "aberto", status: "ABERTO", adiadoAte: null, tipoAlvo: "OFERTA" },
+      { id: "campanha", status: "ADIADO", adiadoAte: null, tipoAlvo: "CAMPANHA" },
     ])
     await despertarFilaAdiada({ itemFila }, now)
     expect(rows.find((r) => r.id === "vencido")).toMatchObject({ status: "ABERTO", adiadoAte: null })
@@ -220,6 +222,7 @@ describe("despertarFilaAdiada", () => {
       adiadoAte: new Date("2026-12-17T15:00:00.000Z"),
     })
     expect(rows.find((r) => r.id === "aberto")).toMatchObject({ status: "ABERTO", adiadoAte: null })
+    expect(rows.find((r) => r.id === "campanha")).toMatchObject({ status: "ADIADO", adiadoAte: null })
   })
 })
 

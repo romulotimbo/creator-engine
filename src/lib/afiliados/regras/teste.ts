@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@prisma/client"
-import { criarItemFilaComDedup } from "@/lib/afiliados/fila"
+import { sincronizarItemRegraCampanha } from "@/lib/afiliados/fila-ciclo"
 import { decimalNum } from "@/lib/afiliados"
 import { criarConversorUsd, ehBrl, moedaDoGastoAds } from "@/lib/afiliados/ptax"
 
@@ -105,7 +105,7 @@ export async function avaliarRegraTesteCampanha(client: PrismaClient, campanhaId
     },
   })
   if (!campanha || campanha.status !== "TESTANDO") return
-  if (campanha.produto.comissaoValor == null) return // sem comissão cadastrada, regra não tem base pra rodar
+  if (!campanha.produto || campanha.produto.comissaoValor == null) return // sem comissão cadastrada, regra não tem base pra rodar
 
   const moedaGasto = moedaDoGastoAds(campanha.contaTrafego?.currencyCode, campanha.moeda)
   const convertidos = await valoresTesteEmUsd(client, {
@@ -122,30 +122,32 @@ export async function avaliarRegraTesteCampanha(client: PrismaClient, campanhaId
     checkoutsCount: campanha.snapshots[0]?.checkoutsCount ?? 0,
   })
 
-  if (avaliacao.tetoAtingido) {
-    await criarItemFilaComDedup(client, {
-      tipoAlvo: "CAMPANHA",
-      alvoId: campanhaId,
-      regra: "teste.tetoComissao",
-      prioridade: "ALTA",
-      resumo: avaliacao.checkoutsSuficientes
-        ? `Teto de teste (US$${avaliacao.tetoUsd.toFixed(2)}) atingido, com checkout suficiente — avaliar keep/kill.`
-        : `Teto de teste (US$${avaliacao.tetoUsd.toFixed(2)}) atingido SEM checkout suficiente (mínimo ${avaliacao.checkoutsMinimos}) — sinal de baixo desempenho.`,
-      evidencia: {
-        tetoUsd: avaliacao.tetoUsd,
-        checkoutsMinimos: avaliacao.checkoutsMinimos,
-        checkoutsSuficientes: avaliacao.checkoutsSuficientes,
-      },
-    })
-  }
+  const vendasNaCampanha = await client.vendaAfiliado.count({
+    where: { campanhaId, status: { in: ["APROVADA", "PENDENTE"] } },
+  })
+  const tetoSemVenda = avaliacao.tetoAtingido && vendasNaCampanha === 0
 
-  if (avaliacao.alertaFaixaAlta) {
-    await criarItemFilaComDedup(client, {
-      tipoAlvo: "CAMPANHA",
-      alvoId: campanhaId,
-      regra: "teste.alertaFaixaAlta",
-      prioridade: "MEDIA",
-      resumo: `Comissão high-ticket (>US$100): gasto já passou de 50% do teto (US$${avaliacao.tetoUsd.toFixed(2)}) sem nenhum checkout.`,
-    })
-  }
+  await sincronizarItemRegraCampanha(client, {
+    campanhaId,
+    regra: "teste.tetoComissao",
+    condicao: tetoSemVenda,
+    prioridade: "ALTA",
+    resumo: avaliacao.checkoutsSuficientes
+      ? `Teto de teste (US$${avaliacao.tetoUsd.toFixed(2)}) atingido sem venda, com checkout suficiente — avaliar keep/kill.`
+      : `Teto de teste (US$${avaliacao.tetoUsd.toFixed(2)}) atingido sem venda e SEM checkout suficiente (mínimo ${avaliacao.checkoutsMinimos}) — sinal de baixo desempenho.`,
+    evidencia: {
+      tetoUsd: avaliacao.tetoUsd,
+      checkoutsMinimos: avaliacao.checkoutsMinimos,
+      checkoutsSuficientes: avaliacao.checkoutsSuficientes,
+      vendasNaCampanha,
+    },
+  })
+
+  await sincronizarItemRegraCampanha(client, {
+    campanhaId,
+    regra: "teste.alertaFaixaAlta",
+    condicao: avaliacao.alertaFaixaAlta,
+    prioridade: "MEDIA",
+    resumo: `Comissão high-ticket (>US$100): gasto já passou de 50% do teto (US$${avaliacao.tetoUsd.toFixed(2)}) sem nenhum checkout.`,
+  })
 }

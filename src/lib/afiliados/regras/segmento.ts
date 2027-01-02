@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client"
 import { decimalNum } from "@/lib/afiliados"
-import { criarItemFilaComDedup } from "@/lib/afiliados/fila"
+import { sincronizarItemRegraCampanha } from "@/lib/afiliados/fila-ciclo"
 import { getLimiar } from "@/lib/afiliados/limiares"
 
 /**
@@ -84,7 +84,11 @@ export async function avaliarRegraSegmento(client: PrismaClient, campanhaId: str
     getLimiar(client, "segmento.volumeMinimoConversoes", { produtoId: campanha.produtoId }),
     getLimiar(client, "segmento.diferencaCpaMinimaPct", { produtoId: campanha.produtoId }),
   ])
-  if (!segmentos.length) return
+  const regraMes = `escala.otimizacaoSegmento:${chaveMesCorrente(agora)}`
+  if (!segmentos.length) {
+    await sincronizarItemRegraCampanha(client, { campanhaId, regra: regraMes, condicao: false })
+    return
+  }
 
   // Agrega por (dimensao, valor) — a coleta é diária, o mês soma os dias.
   const agregados = new Map<string, { dimensao: "GEO" | "DISPOSITIVO"; valor: string; gasto: number; conversoes: number }>()
@@ -99,7 +103,10 @@ export async function avaliarRegraSegmento(client: PrismaClient, campanhaId: str
   const gastoCampanha = snapshotsCampanha.reduce((acc, s) => acc + (s.gasto != null ? decimalNum(s.gasto) : 0), 0)
   const conversoesCampanha = snapshotsCampanha.reduce((acc, s) => acc + (s.conversoes != null ? decimalNum(s.conversoes) : 0), 0)
   const cpaMedioCampanha = conversoesCampanha > 0 ? gastoCampanha / conversoesCampanha : 0
-  if (cpaMedioCampanha <= 0) return
+  if (cpaMedioCampanha <= 0) {
+    await sincronizarItemRegraCampanha(client, { campanhaId, regra: regraMes, condicao: false })
+    return
+  }
 
   const achados = detectarSegmentosDivergentes({
     segmentos: [...agregados.values()],
@@ -107,17 +114,20 @@ export async function avaliarRegraSegmento(client: PrismaClient, campanhaId: str
     volumeMinimoConversoes,
     diferencaCpaMinimaPct,
   })
-  if (!achados.length) return
+  if (!achados.length) {
+    await sincronizarItemRegraCampanha(client, { campanhaId, regra: regraMes, condicao: false })
+    return
+  }
 
   const resumoPartes = achados.map((a) => {
     const direcao = a.cpaSegmento < a.cpaMedioCampanha ? "CPA melhor" : "CPA pior"
     return `${a.dimensao === "GEO" ? a.valor : a.valor.toLowerCase()} (${direcao}, ${a.diferencaPct.toFixed(0)}%)`
   })
 
-  await criarItemFilaComDedup(client, {
-    tipoAlvo: "CAMPANHA",
-    alvoId: campanhaId,
-    regra: `escala.otimizacaoSegmento:${chaveMesCorrente(agora)}`,
+  await sincronizarItemRegraCampanha(client, {
+    campanhaId,
+    regra: regraMes,
+    condicao: true,
     prioridade: "MEDIA",
     resumo: `Otimização de segmento (${chaveMesCorrente(agora)}): ${resumoPartes.join("; ")} — ajustar lance por segmento.`,
     evidencia: { mesReferencia: chaveMesCorrente(agora), achados },

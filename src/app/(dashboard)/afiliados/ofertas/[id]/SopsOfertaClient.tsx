@@ -202,6 +202,7 @@ function ExecucaoModal({
           execucaoId: execucao?.id ?? null,
           ofertaDecisaoId: alvo.ofertaDecisaoId,
           produtoId: alvo.produtoId,
+          campanhaId: alvo.campanhaId,
           passosConcluidos: sop.passos.filter((p) => concluido[p.id]).map((p) => p.id),
           observacoes: Object.fromEntries(Object.entries(obs).filter(([, v]) => v.trim())),
           concluida: concluir,

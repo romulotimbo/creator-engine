@@ -12,6 +12,12 @@ export function urlOferta(ofertaId: string, aba?: string): string {
   return `/afiliados/ofertas/${ofertaId}${aba ? `?aba=${aba}` : ""}`
 }
 
+export function urlSopsOferta(ofertaId: string, campanhaId?: string | null): string {
+  const q = new URLSearchParams({ aba: "sops" })
+  if (campanhaId) q.set("campanha", campanhaId)
+  return `/afiliados/ofertas/${ofertaId}?${q}`
+}
+
 export function urlCampanha({ campanhaId, ofertaId }: { campanhaId: string; ofertaId: string }): string {
   return `/afiliados/ofertas/${ofertaId}/campanhas/${campanhaId}`
 }
